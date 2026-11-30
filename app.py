@@ -36,7 +36,11 @@ from services.automacao_service import AutomacaoService
 from services.ekyte_service import listar_tarefas_do_email, refresh_agora
 from services.agenda_service import listar_itens, resumo
 from services import projetos_contas_service as contas_service
-from services.projetos_contexto_service import novo_snapshot_contexto
+from services.projetos_contexto_service import (
+    salvar_versao_hub,
+    ContextoConflitoError,
+    ContextoReducaoError,
+)
 
 from dashboard_grupos.hub_integration import register as register_dashboard_grupos
 from feed.hub_integration import register as register_feed
@@ -5380,45 +5384,55 @@ def get_projeto_contexto(pipefy_id):
 @check_session
 @check_access(["Gerência", "Sócio", "Coordenador"])
 def update_projeto_contexto(pipefy_id):
-    """Cria uma nova versão do contexto do projeto (histórico)."""
+    """Cria uma versão completa do contexto, preservando o que não foi alterado."""
     data = request.json or {}
     try:
         with Session() as db:
             projeto = db.query(Projeto).filter_by(pipefy_id=pipefy_id).first()
             if not projeto:
                 return jsonify({"error": "Projeto não encontrado."}), 404
-
             if not _pode_editar_projeto(projeto):
                 return jsonify({"error": "Sem permissão para editar este projeto."}), 403
 
-            anterior = db.query(ProjetoContexto).filter_by(
-                projeto_pipefy_id=pipefy_id
-            ).order_by(ProjetoContexto.id.desc()).first()
-
-            ctx = novo_snapshot_contexto(
-                projeto, anterior, "hub", data.get("motivo_atualizacao")
+            ctx, alteracoes = salvar_versao_hub(
+                db, projeto, data,
+                base_id=data.get("contexto_anterior_id"),
+                documento=False,
+                usuario_nome=session.get("nome"),
+                motivo_extra=data.get("motivo_atualizacao"),
             )
-            cliente = (data.get("cliente") or ctx.cliente or projeto.nome or "").strip()
-            ctx.cliente = cliente or (projeto.nome or "—")
-            for campo in ProjetoContexto.CAMPOS:
-                if campo == "cliente":
-                    continue
-                if campo in data:
-                    valor = data.get(campo)
-                    setattr(ctx, campo, (valor if (valor is None or str(valor).strip()) else None))
-
-            db.add(ctx)
             db.commit()
-            db.refresh(ctx)
-            return jsonify({"status": "success", "id": ctx.id, "contexto": ctx.to_dict()})
+            if ctx is not None:
+                db.refresh(ctx)
+            return jsonify({
+                "status": "success",
+                "id": ctx.id if ctx is not None else None,
+                "contexto": ctx.to_dict() if ctx is not None else None,
+                "alteracoes": alteracoes,
+                "criou_versao": bool(alteracoes),
+            })
+    except ContextoConflitoError as e:
+        return jsonify({
+            "error": "contexto_desatualizado",
+            "message": str(e),
+            "contexto_anterior_id": e.atual.id if e.atual is not None else None,
+            "contexto": e.atual.to_dict() if e.atual is not None else None,
+        }), 409
+    except ContextoReducaoError as e:
+        return jsonify({"error": str(e)}), 400
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
     except SQLAlchemyError as e:
-        return jsonify({"error": str(e)}), 500
+        msg = str(e)
+        if "contexto_geral encolheu" in msg:
+            return jsonify({"error": msg}), 400
+        return jsonify({"error": "Erro ao salvar o contexto."}), 500
 
 
 @app.route("/api/projetos/<int:pipefy_id>/contexto-geral", methods=["PUT"])
 @check_session
 def update_projeto_documento_geral(pipefy_id):
-    """Salva o documento do projeto (context.md) em uma nova versão do contexto."""
+    """Salva o documento do projeto preservando todos os outros campos."""
     data = request.get_json(silent=True) or {}
     texto = data.get("contexto_geral")
     if texto is None:
@@ -5436,22 +5450,41 @@ def update_projeto_documento_geral(pipefy_id):
             if not _pode_editar_projeto(projeto):
                 return jsonify({"error": "Sem permissão para editar o documento deste projeto."}), 403
 
-            anterior = db.query(ProjetoContexto).filter_by(
-                projeto_pipefy_id=pipefy_id
-            ).order_by(ProjetoContexto.id.desc()).first()
-
-            ctx = novo_snapshot_contexto(
-                projeto, anterior, "hub-documento",
-                data.get("motivo_atualizacao") or "Atualização do documento do projeto",
+            ctx, alteracoes = salvar_versao_hub(
+                db, projeto,
+                {"contexto_geral": texto},
+                base_id=data.get("contexto_anterior_id"),
+                documento=True,
+                usuario_nome=session.get("nome"),
+                motivo_extra=data.get("motivo_atualizacao"),
+                reducao_aprovada=bool(data.get("reducao_aprovada")),
             )
-            ctx.contexto_geral = texto.strip() or None
-
-            db.add(ctx)
             db.commit()
-            db.refresh(ctx)
-            return jsonify({"status": "success", "id": ctx.id, "contexto": ctx.to_dict()})
+            if ctx is not None:
+                db.refresh(ctx)
+            return jsonify({
+                "status": "success",
+                "id": ctx.id if ctx is not None else None,
+                "contexto": ctx.to_dict() if ctx is not None else None,
+                "alteracoes": alteracoes,
+                "criou_versao": bool(alteracoes),
+            })
+    except ContextoConflitoError as e:
+        return jsonify({
+            "error": "contexto_desatualizado",
+            "message": str(e),
+            "contexto_anterior_id": e.atual.id if e.atual is not None else None,
+            "contexto": e.atual.to_dict() if e.atual is not None else None,
+        }), 409
+    except ContextoReducaoError as e:
+        return jsonify({"error": str(e)}), 400
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
     except SQLAlchemyError as e:
-        return jsonify({"error": str(e)}), 500
+        msg = str(e)
+        if "contexto_geral encolheu" in msg:
+            return jsonify({"error": msg}), 400
+        return jsonify({"error": "Erro ao salvar o documento."}), 500
 
 
 # ─── CONTAS DE MÍDIA DO PROJETO ──────────────────────────────────────────────

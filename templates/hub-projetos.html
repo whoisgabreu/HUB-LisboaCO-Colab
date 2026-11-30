@@ -304,6 +304,7 @@
                                 <button type="button" class="project-tab" data-ptab="ctx-midia" onclick="switchProjectTab('ctx-midia')">Mídia &amp; Performance</button>
                                 <button type="button" class="project-tab" data-ptab="ctx-estrategia" onclick="switchProjectTab('ctx-estrategia')">Estratégia &amp; Marca</button>
                                 <button type="button" class="project-tab" data-ptab="ctx-financeiro" onclick="switchProjectTab('ctx-financeiro')">Comercial &amp; Financeiro</button>
+                                <button type="button" class="project-tab" data-ptab="ctx-pendencias" onclick="switchProjectTab('ctx-pendencias')"><i class="fa-solid fa-list-check"></i> Pendências</button>
                                 <button type="button" class="project-tab" data-ptab="ctx-documento" onclick="switchProjectTab('ctx-documento')"><i class="fa-solid fa-file-lines"></i> Documento do Projeto (.md)</button>
                             </div>
 
@@ -643,12 +644,21 @@
                                         <textarea rows="3" data-ctx-field="relacionamento_alertas" disabled></textarea>
                                     </div>
                                     <div class="form-group full-width">
-                                        <label>Pendências / Próximos passos</label>
-                                        <textarea rows="3" data-ctx-field="pendencias_proximos_passos" disabled></textarea>
-                                    </div>
-                                    <div class="form-group full-width">
                                         <label>Link do Drive (documentos)</label>
                                         <input type="url" data-ctx-field="link_drive_documentos" disabled>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- PAINEL: PENDÊNCIAS -->
+                            <div class="project-panel" data-ppanel="ctx-pendencias">
+                                <div class="ctx-grid">
+                                    <div class="form-group full-width">
+                                        <label>Pendências e próximos passos</label>
+                                        <p class="ctx-field-help">Uma pendência por linha, no formato que as rotinas já leem.</p>
+                                        <textarea rows="10" data-ctx-field="pendencias_proximos_passos" disabled
+                                            placeholder="- [V4] Fazer X — prazo DD/MM&#10;- [Cliente] Enviar Y"></textarea>
+                                        <small class="ctx-field-help">Vazio mantém o valor anterior. Use <code>-</code> para apagar.</small>
                                     </div>
                                 </div>
                             </div>
