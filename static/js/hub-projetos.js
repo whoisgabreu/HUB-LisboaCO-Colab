@@ -9,6 +9,8 @@ let ctxDocPodeEditar = false;
 let ctxDocEditando = false;
 let ctxDocOriginal = '';
 let ctxDocCarregado = false;
+let ctxVersaoId = null;
+let ctxDocBaseId = null;
 let contasProjeto = [];
 let contasPodeEditar = false;
 let contaEditandoId = null;
@@ -808,7 +810,8 @@ async function updateProject(event) {
     data.investidores = projectVinculosLocal;
 
     // Salva o contexto do projeto (histórico — v2_)
-    await salvarContextoProjeto(data.pipefy_id);
+    const contextoOk = await salvarContextoProjeto(data.pipefy_id);
+    if (!contextoOk) return;
 
     try {
         // 1. Atualiza no HUB LOCAL (Backend Flask)
@@ -938,6 +941,8 @@ async function carregarContextoProjeto(pipefyId) {
     ctxDocEditando = false;
     ctxDocOriginal = '';
     ctxDocCarregado = false;
+    ctxVersaoId = null;
+    ctxDocBaseId = null;
     const taReset = document.getElementById('ctxDocTexto');
     if (taReset) taReset.value = '';
     renderPreviewDocumento('');
@@ -946,6 +951,8 @@ async function carregarContextoProjeto(pipefyId) {
         const resp = await fetch(`/api/projetos/${pipefyId}/contexto`);
         const data = await resp.json();
         const ctx = data.contexto || {};
+        ctxVersaoId = ctx.id || null;
+        ctxDocBaseId = ctx.id || null;
         document.querySelectorAll('#projectForm [data-ctx-field]').forEach(el => {
             const valor = ctx[el.dataset.ctxField];
             el.value = (valor === null || valor === undefined) ? '' : valor;
@@ -972,13 +979,14 @@ function coletarContexto() {
     document.querySelectorAll('#projectForm [data-ctx-field]').forEach(el => {
         ctx[el.dataset.ctxField] = el.value;
     });
-    // Se o documento ainda não carregou, não envia vazio (evita apagar sem querer).
-    if (!ctxDocCarregado) delete ctx.contexto_geral;
+    // O documento tem fluxo próprio; o backend preserva a versão atual.
+    delete ctx.contexto_geral;
+    ctx.contexto_anterior_id = ctxVersaoId;
     return ctx;
 }
 
 async function salvarContextoProjeto(pipefyId) {
-    if (!pipefyId) return;
+    if (!pipefyId) return false;
     const ctx = coletarContexto();
     try {
         const resp = await fetch(`/api/projetos/${pipefyId}/contexto`, {
@@ -986,12 +994,26 @@ async function salvarContextoProjeto(pipefyId) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(ctx)
         });
-        if (!resp.ok) {
-            const err = await resp.json().catch(() => ({}));
-            alert(`Erro ao salvar contexto: ${err.error || 'erro desconhecido'}`);
+        const data = await resp.json().catch(() => ({}));
+        if (resp.status === 409) {
+            const msg = data.message || 'O contexto foi atualizado por outra pessoa ou rotina. Recarregando a versão mais recente.';
+            if (window.HubModal && HubModal.alert) HubModal.alert(msg); else alert(msg);
+            await carregarContextoProjeto(pipefyId);
+            return false;
         }
+        if (!resp.ok) {
+            const msg = data.error || data.message || 'erro desconhecido';
+            if (window.HubModal && HubModal.alert) HubModal.alert(`Erro ao salvar contexto: ${msg}`); else alert(`Erro ao salvar contexto: ${msg}`);
+            return false;
+        }
+        if (data.id) {
+            ctxVersaoId = data.id;
+            ctxDocBaseId = data.id;
+        }
+        return true;
     } catch (e) {
         console.error('Erro ao salvar contexto:', e);
+        return false;
     }
 }
 
@@ -1092,6 +1114,19 @@ async function salvarDocumentoProjeto() {
     const texto = (ta && ta.value) || '';
     const motivoEl = document.querySelector('[data-ctx-field="motivo_atualizacao"]');
     const btn = document.getElementById('ctxDocSalvarBtn');
+
+    let reducaoAprovada = false;
+    const antigoLen = (ctxDocOriginal || '').length;
+    const novoLen = texto.length;
+    if (antigoLen >= 2000 && novoLen < antigoLen * 0.6) {
+        const msg = `O documento será reduzido de ${antigoLen} para ${novoLen} caracteres. Deseja aprovar esta redução?`;
+        const ok = (window.HubModal && HubModal.confirm)
+            ? await HubModal.confirm(msg)
+            : window.confirm(msg);
+        if (!ok) return;
+        reducaoAprovada = true;
+    }
+
     if (btn) btn.disabled = true;
 
     try {
@@ -1101,12 +1136,28 @@ async function salvarDocumentoProjeto() {
             body: JSON.stringify({
                 contexto_geral: texto,
                 motivo_atualizacao: motivoEl ? motivoEl.value : '',
+                contexto_anterior_id: ctxDocBaseId,
+                reducao_aprovada: reducaoAprovada,
             }),
         });
         const data = await resp.json().catch(() => ({}));
-        if (!resp.ok) throw new Error(data.error || 'Erro ao salvar o documento.');
 
-        ctxDocOriginal = (data.contexto && data.contexto.contexto_geral) || texto;
+        if (resp.status === 409) {
+            const msg = data.message || 'O contexto foi atualizado por outra pessoa ou rotina. Recarregando a versão mais recente.';
+            setStatusDocumento(msg, 'erro');
+            if (window.HubModal && HubModal.alert) HubModal.alert(msg); else alert(msg);
+            await carregarContextoProjeto(pipefyId);
+            return;
+        }
+        if (!resp.ok) throw new Error(data.error || data.message || 'Erro ao salvar o documento.');
+
+        if (data.id) {
+            ctxVersaoId = data.id;
+            ctxDocBaseId = data.id;
+        }
+        ctxDocOriginal = data.contexto && data.contexto.contexto_geral != null
+            ? data.contexto.contexto_geral
+            : '';
         if (ta) ta.value = ctxDocOriginal;
         ctxDocEditando = false;
         renderPreviewDocumento(ctxDocOriginal);

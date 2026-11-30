@@ -2472,3 +2472,17 @@ body.tema-claro #projectModal .conta-id { background: rgba(0, 0, 0, 0.06); }
     #projectModal .conta-row { align-items: flex-start; flex-direction: column; }
     #projectModal .conta-actions { align-self: flex-end; }
 }
+
+.ctx-field-help {
+    margin: 0 0 6px;
+    font-size: 0.76rem;
+    line-height: 1.35;
+    color: var(--text-muted);
+}
+
+.ctx-field-help code {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 4px;
+    padding: 1px 4px;
+    font-size: 0.74rem;
+}
