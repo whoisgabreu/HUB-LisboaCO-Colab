@@ -1,24 +1,35 @@
+<script>
+    /* Aplica o tema ANTES de qualquer conteúdo ser pintado.
+       O tema.js fica no fim do body de cada página; sem isto a tela nascia
+       escura e só depois virava clara (flash ao trocar de aba).
+       Mesma regra do tema.js: padrão = claro, só 'escuro' explícito fica escuro. */
+    (function () {
+        try {
+            if (localStorage.getItem('tema') !== 'escuro') document.body.classList.add('tema-claro');
+        } catch (e) {
+            document.body.classList.add('tema-claro');
+        }
+    })();
+</script>
 
 <style>
-    /* ===== LOADER ===== */
+    /* ===== LOADER =====
+       Antes: overlay escuro em TODA troca de tela (beforeunload) até o window.load.
+       Agora: a página antiga fica visível até a nova estar pronta (transição nativa),
+       com uma barra fina no topo; o overlay só aparece se a página demorar de verdade. */
     .loader {
         position: fixed;
         inset: 0;
         background: #0000006b;
         backdrop-filter: blur(4px);
-        display: flex;
+        display: none;
+        opacity: 0;
         flex-direction: column;
         gap: 1rem;
         align-items: center;
         justify-content: center;
         z-index: 9999;
-        transition: opacity 0.4s ease;
-    }
-
-    .logo-loader {
-        width: 60px;
-        height: 60px;
-        animation: float-old 0.5s ease-out infinite;
+        transition: opacity 0.25s ease;
     }
 
     .spinner {
@@ -40,6 +51,62 @@
         }
     }
 
+    /* Barra de progresso de navegação */
+    .hub-nav-progress {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 3px;
+        width: 0;
+        background: #D61616;
+        box-shadow: 0 0 8px rgba(214, 22, 22, 0.6);
+        z-index: 10000;
+        opacity: 0;
+        pointer-events: none;
+        transition: width 8s cubic-bezier(0.1, 0.7, 0.1, 1), opacity 0.2s ease;
+    }
+
+    .hub-nav-progress.ativo {
+        width: 85%;
+        opacity: 1;
+    }
+
+    /* Transição suave entre telas (Chrome/Edge/Safari recentes; demais ignoram).
+       Header e menu ficam "parados" e só o conteúdo troca. */
+    @view-transition {
+        navigation: auto;
+    }
+
+    #hubTopbar {
+        view-transition-name: hub-topbar;
+    }
+
+    .sidebar {
+        view-transition-name: hub-sidebar;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: 0.18s;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        @view-transition {
+            navigation: none;
+        }
+    }
+
+    /* Restauração do menu sem animação na carga da página (ver sidebar.html) */
+    html.sidebar-restoring .sidebar,
+    html.sidebar-restoring .sidebar *,
+    html.sidebar-restoring .main-content,
+    html.sidebar-restoring .app-container,
+    html.sidebar-restoring .floating-burger,
+    html.sidebar-restoring .floating-burger i {
+        transition: none !important;
+        animation: none !important;
+    }
+
     /* ===== CONTEÚDO EXEMPLO ===== */
     body {
         margin: 0;
@@ -51,81 +118,111 @@
     }
 </style>
 
-<!-- LOADER -->
+<!-- Pré-carrega a próxima tela: busca o HTML ao passar o mouse no link do menu
+     e pré-renderiza no clique (Chrome/Edge). /logout nunca é pré-carregado. -->
+<script type="speculationrules">
+{
+    "prefetch": [{
+        "where": {"and": [
+            {"selector_matches": ".sidebar a.nav-item, .bottom-nav a"},
+            {"not": {"href_matches": "/logout"}},
+            {"not": {"selector_matches": "[data-no-prefetch]"}}
+        ]},
+        "eagerness": "moderate"
+    }],
+    "prerender": [{
+        "where": {"and": [
+            {"selector_matches": ".sidebar a.nav-item, .bottom-nav a"},
+            {"not": {"href_matches": "/logout"}},
+            {"not": {"selector_matches": "[data-no-prefetch]"}}
+        ]},
+        "eagerness": "conservative"
+    }]
+}
+</script>
 
+<!-- LOADER -->
 <div class="loader">
-    <!-- <img class="logo-loader" src="/static/images/V4LOGO.png" alt="Logo"> -->
     <div class="spinner"></div>
     <p class="loader-text">Aguarde...</p>
 </div>
+<div class="hub-nav-progress" aria-hidden="true"></div>
 
 <script>
+    (function () {
+        var loader = document.querySelector(".loader");
+        var barra = document.querySelector(".hub-nav-progress");
+        var timerLento = null;
+        var timerBarra = null;
+        var timerSeguranca = null;
 
+        function showLoader() {
+            if (!loader) return;
+            loader.style.display = "flex";
+            requestAnimationFrame(function () { loader.style.opacity = "1"; });
+        }
 
-    function hideLoader() {
-        const loader = document.querySelector(".loader");
-        if (loader) {
+        function hideLoader() {
+            clearTimeout(timerLento);
+            if (!loader || loader.style.display === "none" || loader.style.display === "") return;
             loader.style.opacity = "0";
-            setTimeout(() => {
-                loader.style.display = "none";
-            }, 400);
+            setTimeout(function () { loader.style.display = "none"; }, 250);
         }
-    }
 
-    // Quando carregar normalmente
-    window.addEventListener("load", hideLoader);
+        function iniciarBarra() {
+            clearTimeout(timerBarra);
+            // Pequeno atraso: navegações rápidas (pré-carregadas) nem mostram a barra
+            timerBarra = setTimeout(function () {
+                if (barra) barra.classList.add("ativo");
+            }, 120);
+            // Segurança: downloads e navegações canceladas não deixam a barra presa
+            clearTimeout(timerSeguranca);
+            timerSeguranca = setTimeout(pararBarra, 12000);
+        }
 
-    // Quando voltar/avançar no navegador (bfcache)
-    window.addEventListener("pageshow", function (event) {
-        if (event.persisted) {
+        function pararBarra() {
+            clearTimeout(timerBarra);
+            clearTimeout(timerSeguranca);
+            if (barra) barra.classList.remove("ativo");
+        }
+
+        // Overlay só se a própria página demorar para montar (> 700ms)
+        timerLento = setTimeout(function () {
+            if (document.readyState === "loading") showLoader();
+        }, 700);
+        document.addEventListener("DOMContentLoaded", hideLoader);
+        window.addEventListener("load", hideLoader);
+
+        // Voltar/avançar (bfcache) ou página pré-renderizada sendo ativada
+        window.addEventListener("pageshow", function () {
             hideLoader();
-        }
-    });
+            pararBarra();
+        });
 
-    // Remove o loader quando tudo terminar de carregar
-    window.addEventListener("load", () => {
-        const loader = document.querySelector(".loader");
-        loader.style.opacity = "0";
+        // Cliques em links internos → barra no topo (em vez do overlay)
+        document.addEventListener("click", function (e) {
+            if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            var a = e.target.closest && e.target.closest("a[href]");
+            if (!a || a.hasAttribute("download")) return;
+            if (a.target && a.target !== "_self") return;
+            var href = a.getAttribute("href") || "";
+            if (!href || href.charAt(0) === "#" || href.indexOf("javascript:") === 0) return;
+            var url;
+            try { url = new URL(a.href, location.href); } catch (err) { return; }
+            if (url.origin !== location.origin) return;
+            if (url.pathname === location.pathname && url.search === location.search && url.hash) return;
+            iniciarBarra();
+        });
 
-        setTimeout(() => {
-            loader.style.display = "none";
-        }, 400);
-    });
+        // Envio de formulários tradicionais
+        document.addEventListener("submit", function (e) {
+            if (e.defaultPrevented) return;
+            var f = e.target;
+            if (f && (!f.target || f.target === "_self")) iniciarBarra();
+        });
 
-    const loader = document.querySelector(".loader");
-
-    // Mostra o loader
-    function showLoader() {
-        loader.style.display = "flex";
-        loader.style.opacity = "1";
-    }
-
-    // Esconde o loader quando tudo terminar de carregar
-    window.addEventListener("load", () => {
-        loader.style.opacity = "0";
-
-        setTimeout(() => {
-            loader.style.display = "none";
-        }, 400);
-    });
-
-    // Mostra o loader antes de sair da página (links, reload, redirecionamentos)
-    window.addEventListener("beforeunload", () => {
-        showLoader();
-    });
-
-    // // Intercepta cliques em links (<a>)
-    // document.addEventListener("click", (e) => {
-    //     const link = e.target.closest("a");
-
-    //     if (link && link.href) {
-    //         showLoader();
-    //     }
-    // });
-    
-    // tentando desbugar o trem
-
-
-
+        // Compatibilidade com scripts existentes
+        window.showLoader = showLoader;
+        window.hideLoader = hideLoader;
+    })();
 </script>
-

@@ -200,7 +200,7 @@ def daily_mrr_historico_job():
     try:
         from services.mrr_historico_service import MrrHistoricoService
         with Session() as db:
-            MrrHistoricoService(db).snapshot_mes(ano=None, mes=None, projeto_id=None, forcar=False)
+            MrrHistoricoService(db).snapshot_atual()
         print("Snapshot de MRR histórico concluído.")
     except Exception as e:
         print(f"Erro no snapshot de MRR histórico: {e}")
@@ -3042,6 +3042,20 @@ def painel_ranking():
 @check_session
 def vendas():
     return render_template("vendas.html")
+
+
+@app.route("/health-score", methods=["GET"])
+@check_session
+def health_score():
+    """Gestão & CS · Health Score (em construção)."""
+    return render_template("health_score.html")
+
+
+@app.route("/steps", methods=["GET"])
+@check_session
+def steps():
+    """Gestão & CS · Steps (em construção)."""
+    return render_template("steps.html")
 
 
 @app.route("/padrao-nomenclaturas", methods=["GET"])
@@ -6522,6 +6536,12 @@ def hub_metricas():
                     svc.backfill()
                 except Exception as e:
                     print(f"Backfill automático de MRR falhou: {e}")
+            # Auto-cura: se o job da madrugada não rodou, completa o mês corrente
+            try:
+                svc.garantir_mes()
+            except Exception as e:
+                db.rollback()
+                print(f"Garantia do snapshot do mês falhou: {e}")
             resumo = svc.resumo()
             serie = svc.serie_mensal()
             ranking = svc.ltv_clientes(limite=200)

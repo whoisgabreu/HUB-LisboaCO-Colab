@@ -119,6 +119,12 @@
             .cs-grid { grid-template-columns: 1fr; }
             .search-input { width: 100%; }
         }
+    
+        /* Canvas ocupa só o espaço abaixo do título (antes estourava o card e cortava eixo/legenda) */
+        .chart-card { display: flex; flex-direction: column; }
+        .chart-card > .chart-title { flex: 0 0 auto; }
+        .chart-box { position: relative; flex: 1 1 auto; min-height: 0; }
+        .chart-box > canvas { position: absolute; inset: 0; }
     </style>
 </head>
 
@@ -174,17 +180,17 @@
                     <!-- MRR Evolution -->
                     <div class="cs-card chart-card">
                         <div class="chart-title">Evolução do MRR (R$k)</div>
-                        <canvas id="mrrEvolutionChart"></canvas>
+                        <div class="chart-box"><canvas id="mrrEvolutionChart"></canvas></div>
                     </div>
                     <!-- Churn Evolution -->
                     <div class="cs-card chart-card">
                         <div class="chart-title">Churn Mensal (%)</div>
-                        <canvas id="churnEvolutionChart"></canvas>
+                        <div class="chart-box"><canvas id="churnEvolutionChart"></canvas></div>
                     </div>
                     <!-- NPS Evolution -->
                     <div class="cs-card chart-card">
                         <div class="chart-title">Evolução NPS</div>
-                        <canvas id="npsEvolutionChart"></canvas>
+                        <div class="chart-box"><canvas id="npsEvolutionChart"></canvas></div>
                     </div>
                 <!-- Health Distribution (REMOVED as per user request) -->
                 <div class="cs-card chart-card">

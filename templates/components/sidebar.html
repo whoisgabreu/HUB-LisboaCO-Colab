@@ -13,8 +13,6 @@
         {% set pode_kanban = acessos.get('kanban', 'ver') != 'nenhum' %}
         {% set pode_tech = acessos.get('tech', 'ver') != 'nenhum' or ('tech' in caps) or is_gestao_ampla %}
         {% set pode_grupos = (acessos.get('grupos') if 'grupos' in acessos else ('ver' if (is_gestao_ampla or is_gestao_squad) else 'nenhum')) != 'nenhum' %}
-        {% set pode_nomenclaturas = acessos.get('nomenclaturas', 'ver') != 'nenhum' %}
-        {% set pode_prompts = acessos.get('prompts', 'ver') != 'nenhum' %}
         {% set pode_mrr = (acessos.get('mrr_historico') if 'mrr_historico' in acessos else ('editar' if is_gestao_ampla else 'nenhum')) != 'nenhum' %}
 
         <a href="/feed" class="nav-item">
@@ -30,7 +28,7 @@
 
         <!-- Grupo Dashboard -->
         {% if pode_metricas or pode_ranking or pode_projetos or pode_kanban or pode_tech %}
-        <div class="nav-group">
+        <div class="nav-group" data-group="dashboard">
             <div class="nav-group-header">
                 <span>Dashboard</span>
                 <i class="fas fa-chevron-right toggle-icon"></i>
@@ -102,7 +100,7 @@
 
         <!-- Grupo Gestão & CS -->
         {% if pode_grupos %}
-        <div class="nav-group">
+        <div class="nav-group" data-group="gestao-cs">
             <div class="nav-group-header">
                 <span>Gestão & CS</span>
                 <i class="fas fa-chevron-right toggle-icon"></i>
@@ -112,37 +110,24 @@
                     <i class="fas fa-comments"></i>
                     <span>Análise de Grupos</span>
                 </a>
+                <a href="/health-score" class="nav-item">
+                    <i class="fas fa-heart-pulse"></i>
+                    <span>Health Score</span>
+                </a>
+                <a href="/steps" class="nav-item">
+                    <i class="fas fa-stairs"></i>
+                    <span>Steps</span>
+                </a>
             </div>
         </div>
         {% endif %}
 
-        <!-- Grupo Ferramentas -->
-        {% if pode_nomenclaturas or pode_prompts %}
-        <div class="nav-group">
-            <div class="nav-group-header">
-                <span>Ferramentas</span>
-                <i class="fas fa-chevron-right toggle-icon"></i>
-            </div>
-            <div class="nav-group-items">
-                {% if pode_nomenclaturas %}
-                <a href="/padrao-nomenclaturas" class="nav-item">
-                    <i class="fas fa-tag"></i>
-                    <span>Padrão Nomenclaturas</span>
-                </a>
-                {% endif %}
-                {% if pode_prompts %}
-                <a href="/prompts-gt-ia" class="nav-item">
-                    <i class="fas fa-robot"></i>
-                    <span>Prompts GT IA</span>
-                </a>
-                {% endif %}
-            </div>
-        </div>
-        {% endif %}
+        {# Grupo Ferramentas: Padrão Nomenclaturas e Prompts GT IA foram retirados do menu.
+           Aqui entrará o Repositório de Skills (acervo da operação, sincronizado com o GitHub). #}
 
         <!-- Grupo Administração / Gestão -->
         {% if is_admin or pode_mrr %}
-        <div class="nav-group">
+        <div class="nav-group" data-group="administracao">
             <div class="nav-group-header">
                 <span>Administração</span>
                 <i class="fas fa-chevron-right toggle-icon"></i>
@@ -201,3 +186,47 @@
     </div>
 
 </nav>
+
+<script>
+    /* Restaura o estado do menu ANTES da primeira pintura (script síncrono, logo após o <nav>).
+       Sem isso a página nascia com o menu fechado e o app.js (defer) abria depois, animando. */
+    (function () {
+        try {
+            var root = document.documentElement;
+            var sidebar = document.currentScript.previousElementSibling;
+            root.classList.add('sidebar-restoring');
+
+            // Item ativo + grupo correspondente aberto
+            var path = location.pathname.replace(/\/+$/, '') || '/';
+            sidebar.querySelectorAll('a.nav-item').forEach(function (a) {
+                var href = (a.getAttribute('href') || '').replace(/\/+$/, '') || '/';
+                if (href !== '/' && (path === href || path.indexOf(href + '/') === 0)) {
+                    a.classList.add('active');
+                    var g = a.closest('.nav-group');
+                    if (g) g.classList.add('is-open');
+                }
+            });
+
+            // Grupos que o usuário deixou abertos
+            var abertos = JSON.parse(localStorage.getItem('hub_nav_groups') || '[]');
+            sidebar.querySelectorAll('.nav-group[data-group]').forEach(function (g) {
+                if (abertos.indexOf(g.getAttribute('data-group')) !== -1) g.classList.add('is-open');
+            });
+
+            // Menu aberto (apenas desktop, mesma regra do app.js)
+            if (localStorage.getItem('hub_sidebar_open') === '1' && window.matchMedia('(min-width: 769px)').matches) {
+                sidebar.classList.add('open');
+                document.body.classList.add('sidebar-open');
+                var icon = document.querySelector('#floatingBurgerBtn i');
+                if (icon) icon.className = 'fas fa-times';
+            }
+
+            // Libera as transições só depois que a página já pintou no estado certo
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () { root.classList.remove('sidebar-restoring'); });
+            });
+        } catch (e) {
+            document.documentElement.classList.remove('sidebar-restoring');
+        }
+    })();
+</script>

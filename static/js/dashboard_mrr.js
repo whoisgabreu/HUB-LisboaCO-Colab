@@ -187,7 +187,8 @@
                 indexAxis: "y",
                 scales: {
                     x: { ticks: { callback: (v) => brlCompact.format(v) } },
-                    y: { ticks: { callback: (val) => trunc(val, 16) } },
+                    // No eixo de categorias o callback recebe o ÍNDICE; converte para o nome do cliente
+                    y: { ticks: { autoSkip: false, callback: function (val) { return trunc(this.getLabelForValue(val), 22); } } },
                 },
                 plugins: {
                     legend: { display: false },

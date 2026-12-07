@@ -670,7 +670,7 @@ body.tema-claro .form-group label {
 
 body.tema-claro .form-group input,
 body.tema-claro .form-group select {
-    background: #f9fafb !important;
+    background-color: #f9fafb !important;
     border-color: #d1d5db !important;
     color: #111827 !important;
 }
@@ -1164,7 +1164,7 @@ body.tema-claro .search-mini input {
 }
 
 body.tema-claro .sort-wrapper select {
-    background: #ffffff !important;
+    background-color: #ffffff !important;
     border-color: #e2e8f0 !important;
     color: #1e293b !important;
 }

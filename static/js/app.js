@@ -6,8 +6,8 @@
 document.addEventListener('DOMContentLoaded', () => {
     initSidebar();
     initUserDropdown();
-    initSidebarGroups();
     highlightActiveLink();
+    initSidebarGroups();
     disableSearchAutofill();
 });
 
@@ -112,46 +112,25 @@ function initSidebar() {
 
 /* initSidebarCollapse removido */
 
-// Sidebar Groups Logic
+// Sidebar Groups Logic — lembra quais grupos o usuário deixou abertos entre as telas
 function initSidebarGroups() {
     const groups = document.querySelectorAll('.nav-group');
-    
+    const KEY = 'hub_nav_groups';
+
+    const salvar = () => {
+        try {
+            const abertos = Array.from(document.querySelectorAll('.nav-group[data-group].is-open'))
+                .map(g => g.getAttribute('data-group'));
+            localStorage.setItem(KEY, JSON.stringify(abertos));
+        } catch (e) { /* ignore */ }
+    };
+
     groups.forEach(group => {
         const header = group.querySelector('.nav-group-header');
-        
         if (header) {
             header.addEventListener('click', () => {
                 group.classList.toggle('is-open');
-            });
-        }
-
-        // Abrir automaticamente se houver um item ativo dentro
-        if (group.querySelector('.nav-item.active')) {
-            group.classList.add('is-open');
-        }
-    });
-}
-
-// Sidebar Groups Logic
-function initSidebarGroups() {
-    const groups = document.querySelectorAll('.nav-group');
-    
-    groups.forEach(group => {
-        const header = group.querySelector('.nav-group-header');
-        const items = group.querySelector('.nav-group-items');
-        
-        if (header) {
-            header.addEventListener('click', () => {
-                const isOpen = group.classList.toggle('is-open');
-                
-                // Opcional: fechar outros grupos ao abrir um (acordeão)
-                /*
-                if (isOpen) {
-                    groups.forEach(other => {
-                        if (other !== group) other.classList.remove('is-open');
-                    });
-                }
-                */
+                salvar();
             });
         }
 
@@ -206,6 +185,7 @@ function highlightActiveLink() {
 
     navItems.forEach(item => {
         const href = item.getAttribute('href');
+        if (!href || href === '#') return;
         if (path === href || (path === '/' && href === '/') || (path.endsWith(href))) {
             item.classList.add('active');
         } else {

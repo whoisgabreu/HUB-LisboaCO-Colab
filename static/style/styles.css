@@ -5545,3 +5545,21 @@ body.tema-claro .switch-slider {
         margin-left: calc(250px + 2rem);
     }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   Seta padrão dos selects (todas as telas)
+   A seta nativa ficava colada na borda do campo. Aqui ela é desenhada
+   com respiro e cor neutra (funciona nos dois temas). .filter-item fica
+   de fora porque já desenha a própria seta via ::after.
+   ═══════════════════════════════════════════════════════════ */
+select:not([multiple]):not([size]):not(.filter-item select) {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    padding-right: 2.2rem !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 0.8rem center !important;
+    background-size: 12px !important;
+}
+
