@@ -267,6 +267,12 @@
             border: 1px solid rgba(147, 51, 234, 0.2);
             margin-left: 0.5rem;
         }
+    
+        /* Canvas ocupa só o espaço abaixo do título (antes estourava o card e cortava eixo/legenda) */
+        .chart-card { display: flex; flex-direction: column; }
+        .chart-card > .chart-title { flex: 0 0 auto; }
+        .chart-box { position: relative; flex: 1 1 auto; min-height: 0; }
+        .chart-box > canvas { position: absolute; inset: 0; }
     </style>
 </head>
 
@@ -323,11 +329,11 @@
                 <div class="client-grid" style="grid-template-columns: 1fr 1fr;">
                     <div class="client-card chart-card">
                         <div class="chart-title">Evolução do LTV</div>
-                        <canvas id="clientMrrChart"></canvas>
+                        <div class="chart-box"><canvas id="clientMrrChart"></canvas></div>
                     </div>
                     <div class="client-card chart-card">
                         <div class="chart-title">Health Score</div>
-                        <canvas id="clientHealthChart"></canvas>
+                        <div class="chart-box"><canvas id="clientHealthChart"></canvas></div>
                     </div>
                 </div>
 

@@ -75,8 +75,11 @@
 .variation-up { color: #1D9E75; }
 .variation-down { color: #E24B4A; }
 
-.chart-card { height: 320px; position: relative; overflow: hidden; }
-.chart-title { font-size: 14px; font-weight: 600; margin-bottom: 1.2rem; color: var(--text-main); }
+.chart-card { height: 340px; position: relative; display: flex; flex-direction: column; }
+/* O canvas ocupa só o espaço abaixo do título (antes ocupava a altura do card inteiro e era cortado) */
+.chart-box { position: relative; flex: 1 1 auto; min-height: 0; }
+.chart-box > canvas { position: absolute; inset: 0; }
+.chart-title { font-size: 14px; font-weight: 600; margin-bottom: 0.8rem; color: var(--text-main); flex: 0 0 auto; }
 
 .mrr-empty {
     display: flex;

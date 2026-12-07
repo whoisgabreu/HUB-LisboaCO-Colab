@@ -46,6 +46,8 @@ _MAPA = [
     ("/criativa", "criativa"),
     ("/api/criativa", "criativa"),
     ("/grupos", "grupos"),
+    ("/health-score", "grupos"),
+    ("/steps", "grupos"),
     ("/hub-cs-cx", "cs_cx"),
     ("/padrao-nomenclaturas", "nomenclaturas"),
     ("/prompts-gt-ia", "prompts"),

@@ -65,15 +65,37 @@ class MrrHistoricoService:
 
     # ── Snapshot ───────────────────────────────────────────────────────────────
 
-    def snapshot_mes(self, ano: int, mes: int, projeto_id: Optional[int] = None, forcar: bool = False) -> int:
+    def snapshot_mes(self, ano: Optional[int] = None, mes: Optional[int] = None,
+                     projeto_id: Optional[int] = None, forcar: bool = False,
+                     somente_faltantes: bool = False) -> int:
         """Upsert set-based do snapshot de um mês.
 
+        - `ano`/`mes` = None: usa o mês corrente;
         - `projeto_id`: filtra para um único projeto;
-        - `forcar=True`: sobrescreve também linhas marcadas como `manual`.
+        - `forcar=True`: sobrescreve também linhas marcadas como `manual`;
+        - `somente_faltantes=True`: só insere projetos que ainda não têm linha
+          no mês (não toca nas existentes) — usado para completar meses parciais.
         """
+        hoje = datetime.now()
+        ano = int(ano) if ano else hoje.year
+        mes = int(mes) if mes else hoje.month
         cotacao = self._cotacao()
         filtro = "AND p.pipefy_id = :pid" if projeto_id is not None else ""
         guarda = "" if forcar else f"WHERE NOT {SCHEMA}.projeto_mrr_historico.manual"
+        if somente_faltantes:
+            conflito = "ON CONFLICT (projeto_pipefy_id, ano, mes) DO NOTHING"
+        else:
+            conflito = f"""ON CONFLICT (projeto_pipefy_id, ano, mes) DO UPDATE SET
+                nome_projeto = EXCLUDED.nome_projeto,
+                fee = EXCLUDED.fee,
+                moeda = EXCLUDED.moeda,
+                cotacao_usd = EXCLUDED.cotacao_usd,
+                fee_brl = EXCLUDED.fee_brl,
+                status = EXCLUDED.status,
+                squad_atribuida = EXCLUDED.squad_atribuida,
+                data_inicio = EXCLUDED.data_inicio,
+                data_fim = EXCLUDED.data_fim
+            {guarda}"""
         sql = f"""
             INSERT INTO {SCHEMA}.projeto_mrr_historico ({_COLUNAS})
             SELECT p.pipefy_id, p.nome, :ano, :mes,
@@ -87,19 +109,9 @@ class MrrHistoricoService:
                 {_DATA_FIM_SQL}
             FROM {SCHEMA}.projetos p
             WHERE 1 = 1 {filtro}
-            ON CONFLICT (projeto_pipefy_id, ano, mes) DO UPDATE SET
-                nome_projeto = EXCLUDED.nome_projeto,
-                fee = EXCLUDED.fee,
-                moeda = EXCLUDED.moeda,
-                cotacao_usd = EXCLUDED.cotacao_usd,
-                fee_brl = EXCLUDED.fee_brl,
-                status = EXCLUDED.status,
-                squad_atribuida = EXCLUDED.squad_atribuida,
-                data_inicio = EXCLUDED.data_inicio,
-                data_fim = EXCLUDED.data_fim
-            {guarda}
+            {conflito}
         """
-        params: Dict[str, Any] = {"ano": int(ano), "mes": int(mes), "cotacao": cotacao}
+        params: Dict[str, Any] = {"ano": ano, "mes": mes, "cotacao": cotacao}
         if projeto_id is not None:
             params["pid"] = int(projeto_id)
         res = self.db.execute(text(sql), params)
@@ -114,11 +126,36 @@ class MrrHistoricoService:
         sobrescrevendo edição manual daquele mês.
         """
         hoje = datetime.now()
+        # Garante que o mês tenha TODOS os projetos antes de gravar só este.
+        # Sem isso, o mês ficava parcial (só os projetos com fee editado) e o
+        # dashboard mostrava um "MRR atual" despencado.
+        self.garantir_mes(hoje.year, hoje.month)
         return self.snapshot_mes(hoje.year, hoje.month, projeto_id=int(projeto_pipefy_id), forcar=True)
 
     def snapshot_atual(self, forcar: bool = False) -> int:
+        return self.snapshot_mes(forcar=forcar)
+
+    def garantir_mes(self, ano: Optional[int] = None, mes: Optional[int] = None) -> int:
+        """Completa o snapshot do mês se estiver faltando algum projeto.
+
+        Idempotente e barato: só escreve quando o nº de linhas do mês é menor
+        que o nº de projetos. Não sobrescreve linhas já existentes.
+        """
         hoje = datetime.now()
-        return self.snapshot_mes(hoje.year, hoje.month)
+        ano = int(ano) if ano else hoje.year
+        mes = int(mes) if mes else hoje.month
+        faltando = self.db.execute(text(f"""
+            SELECT EXISTS (
+                SELECT 1 FROM {SCHEMA}.projetos p
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM {SCHEMA}.projeto_mrr_historico h
+                    WHERE h.projeto_pipefy_id = p.pipefy_id AND h.ano = :ano AND h.mes = :mes
+                )
+            )
+        """), {"ano": ano, "mes": mes}).scalar()
+        if not faltando:
+            return 0
+        return self.snapshot_mes(ano, mes, somente_faltantes=True)
 
     def _backfill_sql(self, filtro_projeto: str = "") -> str:
         """SQL do backfill conservador (set-based), opcionalmente por projeto."""
