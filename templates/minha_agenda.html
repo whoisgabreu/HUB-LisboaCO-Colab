@@ -10,8 +10,11 @@
     <link rel="stylesheet" href="static/style/styles.css">
     <link rel="stylesheet" href="static/style/tema-claro.css">
     <link rel="stylesheet" href="static/style/feed.css">
+    <link rel="stylesheet" href="static/style/agenda.css">
     <script src="static/js/app.js" defer></script>
-    <script src="static/js/agenda.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales/pt-br.global.min.js" defer></script>
+    <script src="static/js/agenda-calendar.js" defer></script>
     {% include "components/icon_title.html" %}
 </head>
 
@@ -25,35 +28,75 @@
         <div class="sidebar-overlay"></div>
 
         <div class="main-content">
-            <main class="main-container feed-page">
-                <div class="ekyte-page-cabecalho">
-                    <button type="button" class="ekyte-voltar" onclick="location.href='/perfil'" title="Voltar ao perfil">
-                        <i class="fa-solid fa-arrow-left"></i>
-                    </button>
-                    <div class="ekyte-page-titulo">
-                        <i class="fa-solid fa-calendar-days"></i> Minha Agenda
-                        <span class="ekyte-count" id="agendaCount">0</span>
+            <main class="main-container feed-page agenda-main">
+                <div class="agenda-page-header">
+                    <div class="ekyte-page-cabecalho">
+                        <button type="button" class="ekyte-voltar" onclick="location.href='/perfil'" title="Voltar ao perfil">
+                            <i class="fa-solid fa-arrow-left"></i>
+                        </button>
+                        <div class="ekyte-page-titulo">
+                            <i class="fa-solid fa-calendar-days"></i> Minha Agenda
+                            <span class="ekyte-count" id="agendaCount">0</span>
+                        </div>
+                    </div>
+                    <div class="agenda-page-actions">
+                        {% if ekyte_web_url %}
+                        <a class="agenda-action-btn" href="{{ ekyte_web_url }}" target="_blank" rel="noopener">
+                            <i class="fa-solid fa-up-right-from-square"></i> Abrir Ekyte
+                        </a>
+                        {% endif %}
+                        <a class="agenda-action-btn" id="agendaGoogleConectar" href="/agenda/google/conectar" hidden>
+                            <i class="fa-brands fa-google"></i> Conectar Google Agenda
+                        </a>
+                        <form id="agendaGoogleDesconectar" method="post" action="/agenda/google/desconectar" hidden>
+                            <button class="agenda-action-btn" type="submit">
+                                <i class="fa-solid fa-link-slash"></i> Desconectar
+                            </button>
+                        </form>
                     </div>
                 </div>
 
-                <div class="agenda-abas">
-                    <button type="button" class="agenda-aba ativa" id="agendaAbaTarefas" onclick="Agenda.mudarAba('tarefas')">
-                        <i class="fa-solid fa-list-check"></i> Tarefas <span class="agenda-aba-count" id="agendaQtdTarefas">0</span>
-                    </button>
-                    <button type="button" class="agenda-aba" id="agendaAbaAgenda" onclick="Agenda.mudarAba('agenda')">
-                        <i class="fa-regular fa-calendar"></i> Agenda <span class="agenda-aba-count" id="agendaQtdAgenda">0</span>
-                    </button>
+                <div class="agenda-toolbar" id="agendaToolbar">
+                    <div class="ekyte-busca agenda-busca">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="search" id="agendaBusca" placeholder="Buscar evento..." autocomplete="off">
+                    </div>
+                    <span class="agenda-status" id="agendaStatus" aria-live="polite"></span>
                 </div>
 
-                <div class="ekyte-busca">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" id="agendaBusca" placeholder="Buscar por título, fase ou workspace...">
+                <div id="agendaCalendario" class="agenda-calendario"></div>
+
+                <div id="agendaSemConexao" class="agenda-sem-conexao" hidden>
+                    <i class="fa-brands fa-google"></i>
+                    <h2>Conecte sua Google Agenda</h2>
+                    <p>Conecte sua conta para visualizar seus eventos aqui no HUB.</p>
+                    <a class="agenda-action-btn primario" href="/agenda/google/conectar">
+                        <i class="fa-brands fa-google"></i> Conectar Google Agenda
+                    </a>
                 </div>
 
-                <div id="agendaLista" class="ekyte-lista">
-                    <div class="feed-loading"><i class="fa-solid fa-spinner fa-spin"></i> Carregando agenda...</div>
+                <div id="agendaSemEventos" class="agenda-sem-conexao" hidden>
+                    <i class="fa-regular fa-calendar"></i>
+                    <h2>Nenhum evento neste período</h2>
+                    <p>Navegue por outro mês ou ajuste a busca.</p>
                 </div>
             </main>
+        </div>
+    </div>
+
+    <div id="agendaEventoModal" class="agenda-evento-modal" hidden>
+        <div class="agenda-evento-modal-box" role="dialog" aria-modal="true" aria-labelledby="agendaEventoTitulo">
+            <header class="agenda-evento-modal-head">
+                <h3 id="agendaEventoTitulo">Evento</h3>
+                <button type="button" class="agenda-evento-modal-close" id="agendaEventoFechar" aria-label="Fechar">✕</button>
+            </header>
+            <div class="agenda-evento-modal-body">
+                <p class="agenda-evento-modal-linha" id="agendaEventoQuando"></p>
+                <p class="agenda-evento-modal-linha" id="agendaEventoLocal"></p>
+                <a class="agenda-action-btn primario" id="agendaEventoLink" href="#" target="_blank" rel="noopener" hidden>
+                    <i class="fa-solid fa-up-right-from-square"></i> Abrir no Google
+                </a>
+            </div>
         </div>
     </div>
 

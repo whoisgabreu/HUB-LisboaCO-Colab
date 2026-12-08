@@ -1,0 +1,48 @@
+<form class="form card" method="post" action="{{ url_for('chamados.novo') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="layout" value="{{ layout or 'tech' }}">
+
+  <div class="campo campo-largo">
+    <label for="titulo">Título *</label>
+    <input type="text" id="titulo" name="titulo" maxlength="160" required
+           value="{{ dados.get('titulo', '') }}" placeholder="Resumo curto do que precisa">
+  </div>
+
+  <div class="campo campo-largo">
+    <label for="vinculo">Vincular a *</label>
+    <select id="vinculo" name="vinculo" required data-chamados-vinculo
+            data-chamado-combo
+            data-combo-placeholder="Tarefa interna ou buscar cliente..."
+            data-combo-status="[data-chamados-combo-status]"
+            aria-label="Vincular a">
+      <option value="interno" {{ 'selected' if dados.get('vinculo', 'interno') == 'interno' else '' }}>Tarefa interna</option>
+      <optgroup label="Clientes">
+        {% for cliente in clientes %}
+        {% set valor = 'cliente:' ~ cliente.pipefy_id %}
+        <option value="{{ valor }}" {{ 'selected' if dados.get('vinculo') == valor else '' }}>
+          {{ cliente.nome }}{% if cliente.status %} — {{ cliente.status }}{% endif %}
+        </option>
+        {% endfor %}
+      </optgroup>
+    </select>
+    <p class="ajuda" data-chamados-combo-status>Escolha um cliente do HUB ou marque como tarefa interna.</p>
+  </div>
+
+  <div class="campo campo-largo">
+    <label for="descricao">Descrição detalhada do que precisa ser feito *</label>
+    <textarea id="descricao" name="descricao" rows="9" required
+              placeholder="Descreva o contexto, o resultado esperado, passos para reproduzir, links e o que já foi tentado">{{ dados.get('descricao', '') }}</textarea>
+  </div>
+
+  <p class="chamado-hint">
+    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+    A prioridade é definida exclusivamente pela ordem de chegada. Urgência não altera a posição na fila.
+  </p>
+
+  <div class="form-rodape">
+    <a class="btn btn-fantasma" href="{{ url_for('perfil', aba='chamados') if layout == 'hub' else url_for('painel_tech.projetos_listar', aba='chamados') }}">Cancelar</a>
+    <button class="btn btn-primario" type="submit">
+      <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Registrar chamado
+    </button>
+  </div>
+</form>

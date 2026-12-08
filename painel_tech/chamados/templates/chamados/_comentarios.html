@@ -1,0 +1,23 @@
+{% for comentario in comentarios %}
+{% set proprio = false %}
+{% if comentario.autor_hub_user_id and session.investidor_id and (comentario.autor_hub_user_id|string) == (session.investidor_id|string) %}
+{% set proprio = true %}
+{% elif not comentario.autor_hub_user_id and comentario.autor_email and session.email and (comentario.autor_email|lower) == (session.email|lower) %}
+{% set proprio = true %}
+{% endif %}
+{% if comentario.perfil == 'sistema' %}
+<div class="chamado-msg chamado-msg-sistema" data-comentario-id="{{ comentario.id }}">
+  <span class="chamado-msg-sistema-texto">{{ comentario.texto }}</span>
+  <span class="chamado-msg-hora">{{ comentario.criado_em_br }}</span>
+</div>
+{% else %}
+<div class="chamado-msg {{ 'chamado-msg-proprio' if proprio else 'chamado-msg-outro' }} chamado-msg-perfil-{{ comentario.perfil }}"
+     data-comentario-id="{{ comentario.id }}">
+  <div class="chamado-msg-cabecalho">
+    <strong>{{ comentario.autor_nome or 'Usuário' }}</strong>
+    <span>{{ comentario.criado_em_br }}</span>
+  </div>
+  <div class="chamado-msg-texto">{{ comentario.texto }}</div>
+</div>
+{% endif %}
+{% endfor %}

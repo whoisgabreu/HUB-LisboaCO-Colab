@@ -1,6 +1,6 @@
 {% extends "painel_tech/base.html" %}
-{% block title %}Métricas — Painel TECH{% endblock %}
-{% block cabecalho %}Métricas{% endblock %}
+{% block title %}Análises — Painel TECH{% endblock %}
+{% block cabecalho %}Análises{% endblock %}
 {% block subtitulo %}Indicadores visuais para entender volume, saúde, prioridade e equilíbrio do portfólio.{% endblock %}
 
 {% block head_extra %}
@@ -29,6 +29,43 @@
     <div><span>Precisam de atenção</span><strong>{{ metricas.summary.attention }}</strong></div>
   </article>
 </div>
+
+<h2 class="secao-titulo"><i class="fa-solid fa-ticket" aria-hidden="true"></i> Chamados</h2>
+<div class="tech-metric-kpis" aria-label="Resumo exclusivo dos chamados">
+  <article class="tech-metric-kpi">
+    <span class="tech-metric-kpi-icon" aria-hidden="true"><i class="fa-solid fa-inbox"></i></span>
+    <div><span>Chamados na fila</span><strong>{{ chamados_metricas.fila }}</strong></div>
+  </article>
+  <article class="tech-metric-kpi">
+    <span class="tech-metric-kpi-icon" aria-hidden="true"><i class="fa-solid fa-wrench"></i></span>
+    <div><span>Em atendimento</span><strong>{{ chamados_metricas.em_atendimento }}</strong></div>
+  </article>
+  <article class="tech-metric-kpi">
+    <span class="tech-metric-kpi-icon" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
+    <div><span>Finalizados</span><strong>{{ chamados_metricas.concluidos_periodo }}</strong></div>
+  </article>
+  <article class="tech-metric-kpi">
+    <span class="tech-metric-kpi-icon" aria-hidden="true"><i class="fa-solid fa-lock"></i></span>
+    <div><span>Fechados</span><strong>{{ chamados_metricas.fechados_periodo }}</strong></div>
+  </article>
+  <article class="tech-metric-kpi">
+    <span class="tech-metric-kpi-icon" aria-hidden="true"><i class="fa-solid fa-ban"></i></span>
+    <div><span>Cancelados</span><strong>{{ chamados_metricas.cancelados_periodo }}</strong></div>
+  </article>
+  <article class="tech-metric-kpi">
+    <span class="tech-metric-kpi-icon" aria-hidden="true"><i class="fa-solid fa-chart-simple"></i></span>
+    <div><span>Taxa de finalização</span><strong>{{ chamados_metricas.taxa_conclusao }}%</strong></div>
+  </article>
+  <article class="tech-metric-kpi">
+    <span class="tech-metric-kpi-icon" aria-hidden="true"><i class="fa-solid fa-stopwatch"></i></span>
+    <div><span>SLA de resposta ({{ chamados_metricas.sla_resposta_horas|round|int }}h)</span><strong>{{ (chamados_metricas.sla_resposta_pct ~ '%') if chamados_metricas.sla_resposta_pct is not none else '—' }}</strong></div>
+  </article>
+  <article class="tech-metric-kpi">
+    <span class="tech-metric-kpi-icon" aria-hidden="true"><i class="fa-solid fa-flag-checkered"></i></span>
+    <div><span>SLA de conclusão ({{ chamados_metricas.sla_conclusao_horas|round|int }}h)</span><strong>{{ (chamados_metricas.sla_conclusao_pct ~ '%') if chamados_metricas.sla_conclusao_pct is not none else '—' }}</strong></div>
+  </article>
+</div>
+<p class="ajuda">Tempos médios: primeira resposta {{ chamados_metricas.media_resposta_br }} · conclusão {{ chamados_metricas.media_conclusao_br }} · fila fora do SLA: {{ chamados_metricas.fila_fora_sla }}.</p>
 
 <div id="tech-chart-runtime-error" class="tech-chart-runtime-error" role="alert" hidden>
   Não foi possível carregar os gráficos agora. Atualize a página para tentar novamente.

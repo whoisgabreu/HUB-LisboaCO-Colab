@@ -1,0 +1,24 @@
+<details class="chamado-vincular">
+  <summary>
+    <i class="fa-solid fa-link" aria-hidden="true"></i>
+    {{ 'Projeto: ' ~ c.projeto_nome if c.projeto_nome else 'Vincular projeto' }}
+  </summary>
+  <form method="post" action="{{ url_for('chamados.vincular_projeto', chamado_id=c.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if origem_detalhe %}<input type="hidden" name="origem" value="detalhe">{% endif %}
+    <select name="projeto_id"
+            data-chamado-combo
+            data-combo-placeholder="Sem vínculo ou buscar projeto..."
+            aria-label="Projeto vinculado ao chamado {{ c.titulo }}">
+      <option value="">Sem vínculo</option>
+      {% set ids_projetos = projetos | map(attribute='id') | list %}
+      {% if c.projeto_id and c.projeto_id not in ids_projetos %}
+      <option value="{{ c.projeto_id }}" selected>{{ c.projeto_nome or ('Projeto #' ~ c.projeto_id) }} (vínculo atual)</option>
+      {% endif %}
+      {% for p in projetos %}
+      <option value="{{ p.id }}" {{ 'selected' if c.projeto_id == p.id else '' }}>{{ p.nome }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-secundario btn-compacto" type="submit">Salvar</button>
+  </form>
+</details>

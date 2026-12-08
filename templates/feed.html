@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="static/style/feed.css">
     <script src="static/js/app.js" defer></script>
     <script src="static/js/feed.js" defer></script>
+    <script src="static/js/feed-widgets.js" defer></script>
     {% include "components/icon_title.html" %}
 </head>
 
@@ -31,31 +32,68 @@
                     </div>
 
                     <aside class="feed-rail" id="feedRail">
+                        {% set acessos_rail = session.get('acessos_telas', {}) or {} %}
+                        {% set caps_rail = session.get('capacidades', []) or [] %}
+                        {% set pode_tech_rail = acessos_rail.get('tech', 'ver') != 'nenhum' or ('tech' in caps_rail) or session.nivel_acesso == 'Admin' or ('gestao_ampla' in caps_rail) %}
+
                         <div class="feed-widget">
-                            <h4 class="feed-widget-title"><i class="fa-solid fa-cake-candles"></i> Aniversariantes do mês</h4>
-                            <div class="feed-widget-body" id="widgetAniversariantes">
-                                <div class="feed-widget-empty">Sem aniversários nos próximos dias.</div>
+                            <div class="feed-widget-title agenda-widget-header">
+                                <span><i class="fa-solid fa-ticket"></i> Meus chamados</span>
+                                <a class="agenda-widget-btn" href="/perfil?aba=chamados">
+                                    Ver todos <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                </a>
+                            </div>
+                            <div class="feed-widget-body" id="feedWidgetChamados">
+                                <div class="feed-widget-empty">Carregando chamados...</div>
                             </div>
                         </div>
 
                         <div class="feed-widget">
-                            <h4 class="feed-widget-title"><i class="fa-regular fa-calendar"></i> Próximos eventos</h4>
-                            <div class="feed-widget-body" id="widgetEventos">
-                                <div class="feed-widget-empty">Nenhum evento agendado.</div>
+                            <div class="feed-widget-title agenda-widget-header">
+                                <span><i class="fa-regular fa-calendar-days"></i> Minha agenda</span>
+                                <a class="agenda-widget-btn" href="/minha-agenda">
+                                    Abrir <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                </a>
+                            </div>
+                            <div class="feed-widget-body" id="feedWidgetAgenda">
+                                <div class="feed-widget-empty">Carregando agenda...</div>
                             </div>
                         </div>
 
                         <div class="feed-widget">
-                            <h4 class="feed-widget-title"><i class="fa-solid fa-fire"></i> Publicações em alta</h4>
-                            <div class="feed-widget-body" id="widgetEmAlta">
-                                <div class="feed-widget-empty">Sem publicações em alta.</div>
+                            <div class="feed-widget-title agenda-widget-header">
+                                <span><i class="fa-solid fa-briefcase"></i> Meus projetos</span>
+                                <a class="agenda-widget-btn" href="/hub-projetos">
+                                    Abrir <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                </a>
+                            </div>
+                            <div class="feed-widget-body" id="feedWidgetProjetos">
+                                <div class="feed-widget-empty">Carregando projetos...</div>
                             </div>
                         </div>
 
                         <div class="feed-widget">
-                            <h4 class="feed-widget-title"><i class="fa-solid fa-ranking-star"></i> Ranking de participação</h4>
-                            <div class="feed-widget-body" id="widgetRanking">
-                                <div class="feed-widget-empty">Sem participação nesta semana.</div>
+                            <h4 class="feed-widget-title"><i class="fa-solid fa-bolt"></i> Atalhos rápidos</h4>
+                            <div class="feed-widget-body">
+                                <div class="feed-widget-shortcuts">
+                                    <a class="feed-widget-shortcut primary" href="{{ url_for('chamados.novo', layout='hub') }}">
+                                        <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Abrir chamado</span>
+                                    </a>
+                                    <a class="feed-widget-shortcut" href="/minha-agenda">
+                                        <i class="fa-regular fa-calendar-days" aria-hidden="true"></i><span>Minha agenda</span>
+                                    </a>
+                                    <a class="feed-widget-shortcut" href="/perfil?aba=chamados">
+                                        <i class="fa-solid fa-ticket" aria-hidden="true"></i><span>Meus chamados</span>
+                                    </a>
+                                    <a class="feed-widget-shortcut" href="/hub-projetos">
+                                        <i class="fa-solid fa-diagram-project" aria-hidden="true"></i><span>Hub de Projetos</span>
+                                    </a>
+                                    {% if pode_tech_rail %}
+                                    <a class="feed-widget-shortcut" href="/tech/panorama">
+                                        <i class="fa-solid fa-microchip" aria-hidden="true"></i><span>Painel TECH</span>
+                                    </a>
+                                    {% endif %}
+                                </div>
                             </div>
                         </div>
                     </aside>

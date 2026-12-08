@@ -1,0 +1,15 @@
+{% extends "painel_tech/base.html" %}
+{% block title %}Chamados — Painel TECH{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('painel_tech.static', filename='css/chamados.css') }}">
+{% endblock %}
+{% block cabecalho %}Chamados{% endblock %}
+{% block subtitulo %}Fila única por ordem de chegada. O chamado mais antigo é sempre o próximo.{% endblock %}
+{% block acoes %}
+<a class="btn btn-primario" href="{{ url_for('chamados.novo') }}">
+  <i class="fa-solid fa-plus" aria-hidden="true"></i> Abrir chamado
+</a>
+{% endblock %}
+{% block conteudo %}
+{% include "chamados/_lista.html" %}
+{% endblock %}

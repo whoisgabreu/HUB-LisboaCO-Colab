@@ -11,6 +11,10 @@ DEFAULT_CONFIG = {
         "bandas": {"critica": 3.3, "alta": 2.6, "media": 1.9},
     },
     "capacidade": {"limite_ativo_padrao": 3},
+    "chamados": {
+        "sla_primeira_resposta_horas": 8,
+        "sla_conclusao_horas": 72,
+    },
     "agenda": {
         "dias": ["seg", "ter", "qua", "qui", "sex"],
         "expediente": {"inicio": "09:00", "fim": "18:00"},
@@ -186,6 +190,22 @@ def validar_config(dados):
             erros.append("'capacidade.limite_ativo_padrao' deve ser um número ≥ 0.")
 
     _validar_agenda(dados.get("agenda", {}), erros)
+
+    chamados = dados.get("chamados", {})
+    if not isinstance(chamados, dict):
+        erros.append("'chamados' deve ser um objeto.")
+    else:
+        for chave in (
+            "sla_primeira_resposta_horas",
+            "sla_conclusao_horas",
+        ):
+            valor = chamados.get(chave)
+            if valor is not None and (
+                not isinstance(valor, (int, float))
+                or isinstance(valor, bool)
+                or valor <= 0
+            ):
+                erros.append(f"'chamados.{chave}' deve ser um número > 0.")
 
     return erros
 

@@ -1,8 +1,19 @@
-from flask import abort, render_template, request, url_for
+from datetime import date
+
+from flask import abort, redirect, render_template, request, url_for
 
 from .. import bp, db, view_utils
 from ..config import get_config
 from ..domain import INDICADORES, INTERVENCAO, PRIORIDADE, RITMO, STATUS
+
+
+def _data_arg(valor):
+    if not valor:
+        return None
+    try:
+        return date.fromisoformat(str(valor)[:10])
+    except ValueError:
+        return None
 
 
 def _linhas_filtradas(cfg):
@@ -209,31 +220,45 @@ def _dados_metricas(linhas, membros, cfg):
     }
 
 
-@bp.route("/")
+@bp.route("/panorama")
 def dashboard():
     cfg = get_config()
-    linhas, filtradas = _linhas_filtradas(cfg)
-    operacionais = [
-        linha for linha in filtradas if linha["projeto"].get("status") != "finalizado"
-    ]
-    atencao = view_utils.ordenar_prioridade(
-        [
-            linha
-            for linha in operacionais
-            if linha["analise"]["intervencao"]["nivel"] != "normal"
-        ]
-    )
+    _, filtradas = _linhas_filtradas(cfg)
     membros = db.listar_membros()
+    metricas = _dados_metricas(filtradas, membros, cfg)
+
+    from ..chamados.metrics import resumo as resumo_chamados
+
+    chamados_metricas = resumo_chamados(
+        de=_data_arg(request.args.get("de")),
+        ate=_data_arg(request.args.get("ate")),
+    )
+    dashboard_data = {
+        "projetos": metricas["status"],
+        "chamados": {
+            "fila": chamados_metricas["fila"],
+            "em_atendimento": chamados_metricas["em_atendimento"],
+            "finalizado": chamados_metricas["concluidos_total"],
+            "fechado": chamados_metricas["fechados_total"],
+            "cancelado": chamados_metricas["cancelados_total"],
+            "taxa_finalizacao": chamados_metricas["taxa_conclusao"],
+            "sla_resposta": chamados_metricas["sla_resposta_pct"] or 0,
+            "sla_conclusao": chamados_metricas["sla_conclusao_pct"] or 0,
+        },
+    }
     return render_template(
         "painel_tech/dashboard.html",
-        contagem=view_utils.contagem_por_status(operacionais),
-        atencao=atencao,
-        linhas=view_utils.ordenar_prioridade(operacionais),
+        dashboard_data=dashboard_data,
         membros=membros,
         chips=view_utils.chips_filtros(request.args, membros, "painel_tech.dashboard"),
         url_limpar=url_for("painel_tech.dashboard"),
         args=request.args,
     )
+
+
+@bp.route("/")
+def dashboard_legado():
+    return redirect(url_for("painel_tech.dashboard", **request.args))
 
 
 @bp.route("/capacidade")
@@ -273,7 +298,7 @@ def capacidade_membro(membro_id):
     )
 
 
-@bp.route("/metricas")
+@bp.route("/analises")
 def metricas_pagina():
     cfg = get_config()
     linhas, filtradas = _linhas_filtradas(cfg)
@@ -281,14 +306,25 @@ def metricas_pagina():
         [linha for linha in filtradas if linha["projeto"]["status"] == "ativo"]
     )
     membros = db.listar_membros()
+    from ..chamados.metrics import resumo as resumo_chamados
+
     return render_template(
         "painel_tech/metricas.html",
         contagem=view_utils.contagem_por_status(filtradas),
         ativos=ativos,
         tendencia=view_utils.tendencia_mensal(filtradas, 6),
         metricas=_dados_metricas(filtradas, membros, cfg),
+        chamados_metricas=resumo_chamados(
+            de=_data_arg(request.args.get("de")),
+            ate=_data_arg(request.args.get("ate")),
+        ),
         membros=membros,
         chips=view_utils.chips_filtros(request.args, membros, "painel_tech.metricas_pagina"),
         url_limpar=url_for("painel_tech.metricas_pagina"),
         args=request.args,
     )
+
+
+@bp.route("/metricas")
+def metricas_legado():
+    return redirect(url_for("painel_tech.metricas_pagina", **request.args))

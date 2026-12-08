@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Abrir chamado | HUB Lisboa</title>
+    <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
+    <link rel="stylesheet" href="/static/style/styles.css">
+    <link rel="stylesheet" href="/static/style/tema-claro.css">
+    <link rel="stylesheet" href="{{ url_for('painel_tech.static', filename='css/chamados.css') }}">
+    <script src="/static/js/app.js" defer></script>
+    {% include "components/icon_title.html" %}
+</head>
+
+<body>
+    {% include "components/header.html" %}
+    {% include "components/sidebar.html" %}
+
+    <div class="app-shell">
+        <div class="sidebar-overlay"></div>
+        <div class="main-content">
+            <main class="main-container">
+                <div class="chamado-form-pagina">
+                    <div class="perfil-chamados-topo">
+                        <div>
+                            <h3><i class="fa-solid fa-ticket" aria-hidden="true"></i> Abrir chamado</h3>
+                            <p>Registre sua solicitação para o time de tecnologia. A fila é atendida por ordem de chegada.</p>
+                        </div>
+                        <a class="btn-secondary" href="{{ url_for('perfil', aba='chamados') }}">
+                            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar
+                        </a>
+                    </div>
+
+                    <div class="chamado-form-hub">
+                        {% include "chamados/_form_campos.html" %}
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    {% include "components/modal-configuracoes.html" %}
+    <script src="/static/js/tema.js"></script>
+    <script src="{{ url_for('painel_tech.static', filename='js/chamados.js') }}" defer></script>
+</body>
+
+</html>

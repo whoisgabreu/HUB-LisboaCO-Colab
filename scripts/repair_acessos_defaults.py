@@ -4,7 +4,6 @@
   (operacao_account / operacao_gt sem gestao_ampla / gestao_squad).
 - Garante 'remuneracao: ver' para quem tem gestao_squad (Coordenador).
 - Garante 'cs_cx: ver' para quem tem operacao_account (Account).
-- Garante 'desabafo: editar' para quem tem gestao_ampla.
 Idempotente. NÃO altera o cargo Desenvolvedor (mantém acesso amplo).
 
 Usage:
@@ -50,15 +49,7 @@ def _reparar(conn, tabela, coluna, capacidades):
         f'ON CONFLICT ("{coluna}", tela) DO NOTHING'
     )).rowcount
 
-    # 4) desabafo: editar para gestao_ampla
-    r4 = conn.execute(text(
-        f'INSERT INTO "{S}"."{tabela}" ("{coluna}", tela, nivel) '
-        f'SELECT DISTINCT "{coluna}", \'desabafo\', \'editar\' FROM "{S}"."{cap}" '
-        "WHERE capacidade = 'gestao_ampla' "
-        f'ON CONFLICT ("{coluna}", tela) DO UPDATE SET nivel = \'editar\''
-    )).rowcount
-
-    return {"projetos->ver": r1, "remuneracao": r2, "cs_cx": r3, "desabafo": r4}
+    return {"projetos->ver": r1, "remuneracao": r2, "cs_cx": r3}
 
 
 def migrate():

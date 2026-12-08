@@ -90,6 +90,23 @@
           </div>
         </section>
 
+        <section class="tech-settings-card">
+          <header class="tech-settings-card-head">
+            <span class="tech-settings-card-icon"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i></span>
+            <div><h3>SLA de Chamados</h3><p>Metas usadas nos indicadores exclusivos de chamados.</p></div>
+          </header>
+          <div class="form-grade">
+            <div class="campo">
+              <label for="chamados-sla-resposta">Primeira resposta (horas)</label>
+              <input id="chamados-sla-resposta" type="number" min="0.5" step="0.5" name="chamados_sla_primeira_resposta_horas" value="{{ config.chamados.sla_primeira_resposta_horas }}">
+            </div>
+            <div class="campo">
+              <label for="chamados-sla-conclusao">Conclusão (horas)</label>
+              <input id="chamados-sla-conclusao" type="number" min="0.5" step="0.5" name="chamados_sla_conclusao_horas" value="{{ config.chamados.sla_conclusao_horas }}">
+            </div>
+          </div>
+        </section>
+
         {% set DIAS_AGENDA = [('seg', 'Seg'), ('ter', 'Ter'), ('qua', 'Qua'), ('qui', 'Qui'), ('sex', 'Sex')] %}
         {% set ESFORCOS_AGENDA = ['pequeno', 'medio', 'grande', 'muito_grande'] %}
         <section class="tech-settings-card tech-settings-card-wide tech-agenda-settings">

@@ -32,7 +32,7 @@
   <script src="{{ url_for('painel_tech.static', filename='js/table-resize.js') }}" defer></script>
   {% include "components/icon_title.html" %}
 </head>
-<body class="tech-page {% if not pode_editar %}somente-leitura{% endif %}">
+<body class="tech-page {% if not pode_editar and not chamados_aba %}somente-leitura{% endif %}">
 <script>
   if (document.documentElement.classList.contains("tema-claro")) {
     document.body.classList.add("tema-claro");
@@ -40,17 +40,18 @@
 </script>
 {% set ep = request.endpoint or '' %}
 {% set descricoes = {
-  'painel_tech.dashboard': 'Prioridades, riscos e andamento do portfólio de tecnologia.',
-  'painel_tech.projetos_listar': 'Consulte, filtre e organize todas as frentes do time.',
-  'painel_tech.projetos_novo': 'Registre uma nova frente com contexto e critérios claros.',
+  'painel_tech.dashboard': 'Panorama de projetos, chamados e indicadores do time de tecnologia.',
+  'painel_tech.projetos_listar': 'Trabalho: projetos, fluxo e chamados do time.',
+  'painel_tech.projetos_novo': 'Registre uma nova frente de trabalho com contexto e critérios claros.',
   'painel_tech.projeto_editar': 'Atualize o contexto do trabalho e seus indicadores.',
   'painel_tech.projeto_detalhe': 'Acompanhe execução, saúde, tempo e próximos passos.',
   'painel_tech.capacidade_pagina': 'Acompanhe e equilibre a carga ativa entre as pessoas do time.',
   'painel_tech.capacidade_membro': 'Veja as frentes sob responsabilidade deste membro.',
-  'painel_tech.metricas_pagina': 'Leia distribuição, progresso e evolução do portfólio.',
+  'painel_tech.metricas_pagina': 'Análises, distribuição, progresso e evolução do portfólio.',
   'painel_tech.agenda_pagina': 'Visualize a alocação semanal e os blocos planejados.',
   'painel_tech.relatorios_pagina': 'Consolide atividade, tempo e entregas por período.',
-  'painel_tech.configuracoes': 'Administre os parâmetros operacionais do Painel TECH.'
+  'painel_tech.configuracoes': 'Administre os parâmetros operacionais do Painel TECH.',
+  'chamados.novo': 'Registre uma solicitação para a fila do time de tecnologia.'
 } %}
 
 <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -115,7 +116,7 @@
       <span class="tech-brand-mark" aria-hidden="true"><img src="/static/images/corvus.png" alt=""></span>
       <span class="tech-brand-copy">
         <strong>Workspace TECH</strong>
-        <small>Projetos e operação</small>
+        <small>Trabalho e operação</small>
       </span>
       <button type="button" class="tech-sidebar-close" data-tech-menu-close aria-label="Fechar menu">
         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
@@ -125,16 +126,16 @@
     <span class="tech-nav-label">Workspace</span>
     <nav class="tech-nav">
       <a href="{{ url_for('painel_tech.dashboard') }}" class="{{ 'active' if ep == 'painel_tech.dashboard' else '' }}" {% if ep == 'painel_tech.dashboard' %}aria-current="page"{% endif %}>
-        <i class="fa-solid fa-chart-pie" aria-hidden="true"></i><span>Visão geral</span>
+        <i class="fa-solid fa-chart-pie" aria-hidden="true"></i><span>Panorama</span>
       </a>
-      <a href="{{ url_for('painel_tech.projetos_listar') }}" class="{{ 'active' if ep.startswith('painel_tech.projeto') else '' }}" {% if ep.startswith('painel_tech.projeto') %}aria-current="page"{% endif %}>
-        <i class="fa-solid fa-diagram-project" aria-hidden="true"></i><span>Projetos</span>
+      <a href="{{ url_for('painel_tech.projetos_listar') }}" class="{{ 'active' if ep.startswith('painel_tech.projeto') or ep.startswith('chamados.') else '' }}" {% if ep.startswith('painel_tech.projeto') or ep.startswith('chamados.') %}aria-current="page"{% endif %}>
+        <i class="fa-solid fa-diagram-project" aria-hidden="true"></i><span>Trabalho</span>
       </a>
       <a href="{{ url_for('painel_tech.capacidade_pagina') }}" class="{{ 'active' if ep.startswith('painel_tech.capacidade') else '' }}" {% if ep.startswith('painel_tech.capacidade') %}aria-current="page"{% endif %}>
         <i class="fa-solid fa-users" aria-hidden="true"></i><span>Capacidade</span>
       </a>
       <a href="{{ url_for('painel_tech.metricas_pagina') }}" class="{{ 'active' if ep.startswith('painel_tech.metricas') else '' }}" {% if ep.startswith('painel_tech.metricas') %}aria-current="page"{% endif %}>
-        <i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Métricas</span>
+        <i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Análises</span>
       </a>
       <a href="{{ url_for('painel_tech.relatorios_pagina') }}" class="{{ 'active' if ep.startswith('painel_tech.relatorios') else '' }}" {% if ep.startswith('painel_tech.relatorios') %}aria-current="page"{% endif %}>
         <i class="fa-regular fa-file-lines" aria-hidden="true"></i><span>Relatórios</span>
@@ -180,8 +181,8 @@
         <div class="tech-page-heading">
           <span class="tech-page-context">Painel TECH</span>
           <div class="tech-page-title-line">
-            <h1>{% block cabecalho %}Visão geral{% endblock %}</h1>
-            {% if not pode_editar %}
+            <h1>{% block cabecalho %}Panorama{% endblock %}</h1>
+            {% if not pode_editar and not chamados_aba %}
             <span class="somente-leitura-badge" title="Seu perfil pode visualizar, mas não editar este painel">Somente leitura</span>
             {% endif %}
           </div>

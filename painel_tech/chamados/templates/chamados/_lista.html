@@ -1,0 +1,226 @@
+{% from "painel_tech/_macros.html" import tag, dot %}
+{% set status_meta = {
+  'aberto': {'label': 'Aberto', 'cor': 'ambar'},
+  'em_atendimento': {'label': 'Em atendimento', 'cor': 'azul'},
+  'concluido': {'label': 'Finalizado', 'cor': 'verde'},
+  'fechado': {'label': 'Fechado', 'cor': 'cinza'},
+  'cancelado': {'label': 'Cancelado', 'cor': 'vermelho'}
+} %}
+{% set grupos_meta = [
+  ('aberto', 'Fila FIFO', '#d99308', true),
+  ('em_atendimento', 'Em atendimento', '#3478f6', true),
+  ('concluido', 'Finalizados', '#159766', false),
+  ('fechado', 'Fechados', '#7b8798', false),
+  ('cancelado', 'Cancelados', '#d61616', false)
+] %}
+
+<section class="kpis kpis-compacto" aria-label="Resumo dos chamados">
+  <div class="kpi">
+    <span class="kpi-txts">
+      <span class="kpi-label"><span class="dot dot-ambar"></span> Na fila</span>
+      <span class="kpi-valor">{{ resumo.abertos }}</span>
+    </span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-txts">
+      <span class="kpi-label"><span class="dot dot-azul"></span> Em atendimento</span>
+      <span class="kpi-valor">{{ resumo.em_atendimento }}</span>
+    </span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-txts">
+      <span class="kpi-label"><span class="dot dot-verde"></span> Finalizados</span>
+      <span class="kpi-valor">{{ resumo.concluidos }}</span>
+    </span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-txts">
+      <span class="kpi-label"><span class="dot dot-cinza"></span> Fechados</span>
+      <span class="kpi-valor">{{ resumo.fechados }}</span>
+    </span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-txts">
+      <span class="kpi-label"><span class="dot dot-vermelho"></span> Cancelados</span>
+      <span class="kpi-valor">{{ resumo.cancelados }}</span>
+    </span>
+  </div>
+</section>
+
+{% if proximo %}
+<div class="chamado-proximo">
+  <span class="chamado-proximo-selo"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Próximo da fila</span>
+  <strong>Posição #1 — {{ proximo.titulo }}</strong>
+  <span class="chamado-proximo-espera">esperando {{ proximo.espera_segundos | tempo_br }}</span>
+  <span class="chamado-proximo-maior">Maior espera: {{ resumo.maior_espera_segundos | tempo_br }}</span>
+</div>
+{% endif %}
+
+<div class="tech-board" data-chamado-board data-chamado-posicoes-url="{{ url_for('chamados.posicoes_fila') }}">
+  {% for chave, titulo, cor, aberto in grupos_meta %}
+  {% set itens = grupos[chave] %}
+  <details class="tech-board-group tech-board-disclosure" style="--group-color: {{ cor }}" {% if aberto %}open{% endif %}>
+    <summary class="tech-board-group-header">
+      <span class="tech-board-group-title">{{ titulo }}</span>
+      <span class="tech-board-group-meta">
+        <span class="tech-board-group-count">{{ itens|length }}</span>
+        <i class="fa-solid fa-chevron-down tech-board-group-chevron" aria-hidden="true"></i>
+      </span>
+    </summary>
+    <div class="tech-board-table">
+      <table class="tabela chamado-tabela">
+        <colgroup>
+          <col style="width: 22%"><col style="width: 13%"><col style="width: 13%"><col style="width: 12%">
+          <col style="width: 9%"><col style="width: 10%"><col style="width: 13%"><col style="width: 8%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">Chamado</th>
+            <th scope="col">Solicitante</th>
+            <th scope="col">Origem</th>
+            <th scope="col">Responsável</th>
+            <th scope="col">Status</th>
+            <th scope="col">Aberto em</th>
+            <th scope="col">Tempo / encerramento</th>
+            <th scope="col" class="chamado-acoes-celula">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in itens %}
+          <tr class="chamado-linha" data-chamado-id="{{ c.id }}">
+            <td>
+              <div class="tech-board-project">
+                {% if chave == 'aberto' %}<span class="chamado-fifo-pos" data-chamado-posicao="{{ c.id }}">#{{ c.posicao_fila }}</span>{% endif %}
+                <a class="chamado-titulo-celula" href="{{ url_for('chamados.detalhe', chamado_id=c.id) }}" title="{{ c.titulo }}">{{ c.titulo }}</a>
+              </div>
+            </td>
+            <td>{{ c.solicitante_nome or '—' }}</td>
+            <td>
+              {% if c.tipo == 'cliente' %}
+              {{ tag('azul', c.cliente_nome or 'Cliente') }}
+              {% else %}
+              {{ tag('cinza', 'Tarefa interna') }}
+              {% endif %}
+            </td>
+            <td>{{ c.responsavel_nome or '—' }}</td>
+            <td>{{ tag(status_meta[c.status].cor, status_meta[c.status].label) }}</td>
+            <td class="chamado-data-celula">{{ c.aberto_em_br }}</td>
+            <td class="chamado-tempo-celula">
+              {% if c.status == 'aberto' %}
+              <span>Na fila há {{ c.espera_segundos | tempo_br }}</span>
+              {% elif c.status == 'em_atendimento' %}
+              <span>Iniciado em {{ c.atendido_em_br }}</span>
+              {% elif c.status == 'concluido' %}
+              <span>Finalizado em {{ c.concluido_em_br }}</span>
+              {% else %}
+              <span>Encerrado em {{ c.encerrado_em_br }}</span>
+              {% endif %}
+            </td>
+            <td class="chamado-acoes-celula">
+              <button type="button" class="btn btn-secundario btn-compacto chamado-toggle"
+                      data-chamado-toggle="chamado-detalhe-{{ c.id }}"
+                      aria-expanded="false" aria-controls="chamado-detalhe-{{ c.id }}">
+                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i> Detalhes
+              </button>
+            </td>
+          </tr>
+          <tr id="chamado-detalhe-{{ c.id }}" class="chamado-detalhe-row chamado-detalhe-hidden">
+            <td colspan="8">
+              <div class="chamado-detalhe">
+                <div class="chamado-detalhe-info">
+                  {% if c.descricao %}
+                  <div class="chamado-detalhe-bloco">
+                    <span class="chamado-detalhe-rotulo">Descrição detalhada</span>
+                    <p>{{ c.descricao }}</p>
+                  </div>
+                  {% endif %}
+                  <div class="chamado-detalhe-meta">
+                    <span><i class="fa-regular fa-user" aria-hidden="true"></i> Aberto por <strong>{{ c.solicitante_nome }}</strong> em {{ c.aberto_em_br }}</span>
+                    {% if c.tipo == 'cliente' %}
+                    <span><i class="fa-solid fa-building" aria-hidden="true"></i> Cliente: {{ c.cliente_nome }}</span>
+                    {% else %}
+                    <span><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i> Tarefa interna</span>
+                    {% endif %}
+                    {% if c.responsavel_nome %}
+                    <span><i class="fa-solid fa-user-gear" aria-hidden="true"></i> {{ c.responsavel_nome }}</span>
+                    {% endif %}
+                    {% if c.projeto_nome %}
+                    <a href="{{ url_for('painel_tech.projeto_detalhe', projeto_id=c.projeto_id) }}">
+                      <i class="fa-solid fa-diagram-project" aria-hidden="true"></i> Projeto TECH: {{ c.projeto_nome }}
+                    </a>
+                    {% endif %}
+                    {% if c.status == 'concluido' and c.observacao_conclusao %}
+                    <span><i class="fa-solid fa-note-sticky" aria-hidden="true"></i> {{ c.observacao_conclusao }}</span>
+                    {% endif %}
+                    {% if c.status in ('fechado', 'cancelado') %}
+                    <span><i class="fa-solid fa-lock" aria-hidden="true"></i> Encerrado em {{ c.encerrado_em_br }}{% if c.encerrado_por_nome %} por {{ c.encerrado_por_nome }}{% endif %}</span>
+                    {% if c.motivo_encerramento %}
+                    <span><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Motivo: {{ c.motivo_encerramento }}</span>
+                    {% endif %}
+                    {% endif %}
+                  </div>
+                  <a class="btn btn-secundario btn-compacto chamado-abrir-link" href="{{ url_for('chamados.detalhe', chamado_id=c.id) }}">
+                    <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Abrir chamado
+                  </a>
+                </div>
+
+                {% if pode_gerir and c.status in ('aberto', 'em_atendimento') %}
+                <div class="chamado-detalhe-acoes">
+                  {% if c.status == 'aberto' %}
+                    {% if chave == 'aberto' and loop.first %}
+                    <form method="post" action="{{ url_for('chamados.iniciar', chamado_id=c.id) }}" class="chamado-detalhe-form">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="btn btn-primario btn-compacto" type="submit">
+                        <i class="fa-solid fa-play" aria-hidden="true"></i> Iniciar atendimento
+                      </button>
+                    </form>
+                    {% else %}
+                    <span class="chamado-aviso">Aguarde a vez. Próximo da fila: {{ proximo.titulo }}.</span>
+                    {% endif %}
+                  {% else %}
+                  <form method="post" action="{{ url_for('chamados.concluir', chamado_id=c.id) }}" class="chamado-detalhe-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="text" name="observacao" maxlength="300" placeholder="Observação da finalização (opcional)">
+                    <button class="btn btn-primario btn-compacto" type="submit">
+                      <i class="fa-solid fa-check" aria-hidden="true"></i> Finalizar
+                    </button>
+                  </form>
+                  {% endif %}
+
+                  <form method="post" action="{{ url_for('chamados.fechar', chamado_id=c.id) }}" class="chamado-detalhe-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="text" name="motivo" maxlength="300" placeholder="Motivo do fechamento (opcional)">
+                    <button class="btn btn-secundario btn-compacto" type="submit">
+                      <i class="fa-solid fa-lock" aria-hidden="true"></i> Fechar
+                    </button>
+                  </form>
+
+                  <form method="post" action="{{ url_for('chamados.cancelar', chamado_id=c.id) }}" class="chamado-detalhe-form">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="text" name="motivo" maxlength="300" required placeholder="Motivo do cancelamento (obrigatório)">
+                    <button class="btn btn-perigo btn-compacto" type="submit">
+                      <i class="fa-solid fa-ban" aria-hidden="true"></i> Cancelar
+                    </button>
+                  </form>
+
+                  {% include "chamados/_vincular.html" %}
+                </div>
+                {% elif pode_gerir and c.status == 'concluido' %}
+                <div class="chamado-detalhe-acoes">
+                  {% include "chamados/_vincular.html" %}
+                </div>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="tech-board-empty">Nenhum chamado neste grupo.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {% endfor %}
+</div>

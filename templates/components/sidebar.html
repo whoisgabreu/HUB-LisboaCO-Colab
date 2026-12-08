@@ -1,12 +1,25 @@
 <nav class="sidebar">
 
+    {% macro nav_link(href, icon, label, habilitado) -%}
+    {% if habilitado %}
+    <a href="{{ href }}" class="nav-item">
+        <i class="{{ icon }}"></i>
+        <span>{{ label }}</span>
+    </a>
+    {% else %}
+    <a href="#" class="nav-item disabled" role="link" aria-disabled="true" tabindex="0" data-tela-nome="{{ label }}" data-no-prefetch>
+        <i class="{{ icon }}"></i>
+        <span>{{ label }}</span>
+    </a>
+    {% endif %}
+    {%- endmacro %}
+
     <div class="sidebar-nav">
         {% set caps = session.get('capacidades', []) or [] %}
         {% set is_admin = (session.nivel_acesso == 'Admin') %}
         {% set is_gestao_ampla = ('gestao_ampla' in caps) or is_admin %}
         {% set is_gestao_squad = ('gestao_squad' in caps) %}
         {% set acessos = session.get('acessos_telas', {}) or {} %}
-        {% set pode_desabafo = acessos.get('desabafo', 'ver') != 'nenhum' %}
         {% set pode_metricas = acessos.get('metricas', 'ver') != 'nenhum' %}
         {% set pode_ranking = acessos.get('ranking', 'ver') != 'nenhum' %}
         {% set pode_projetos = acessos.get('projetos', 'ver') != 'nenhum' %}
@@ -19,54 +32,32 @@
             <i class="fas fa-newspaper"></i>
             <span>Feed</span>
         </a>
-        {% if pode_desabafo %}
-        <a href="/desabafo" class="nav-item">
-            <i class="fas fa-user-secret"></i>
-            <span>Desabafo</span>
-        </a>
-        {% endif %}
 
-        <!-- Grupo Dashboard -->
-        {% if pode_metricas or pode_ranking or pode_projetos or pode_kanban or pode_tech %}
-        <div class="nav-group" data-group="dashboard">
+        <!-- Grupo Trabalho -->
+        <div class="nav-group" data-group="trabalho">
             <div class="nav-group-header">
-                <span>Dashboard</span>
+                <span>Trabalho</span>
                 <i class="fas fa-chevron-right toggle-icon"></i>
             </div>
             <div class="nav-group-items">
-                {% if pode_metricas %}
-                <a href="/hub-metricas" class="nav-item">
-                    <i class="fas fa-chart-line"></i>
-                    <span>Métricas &amp; Evolução</span>
-                </a>
-                {% endif %}
-                {% if pode_ranking %}
-                <a href="/painel-ranking" class="nav-item">
-                    <i class="fas fa-trophy"></i>
-                    <span>Painel de Ranking</span>
-                </a>
-                {% endif %}
-                {% if pode_projetos %}
-                <a href="/hub-projetos" class="nav-item">
-                    <i class="fas fa-project-diagram"></i>
-                    <span>Hub de Projetos</span>
-                </a>
-                {% endif %}
-                {% if pode_kanban %}
-                <a href="/kanban" class="nav-item">
-                    <i class="fas fa-columns"></i>
-                    <span>Kanban Operacional</span>
-                </a>
-                {% endif %}
-                {% if pode_tech %}
-                <a href="/tech/" class="nav-item">
-                    <i class="fas fa-microchip"></i>
-                    <span>Painel TECH</span>
-                </a>
-                {% endif %}
+                {{ nav_link('/hub-projetos', 'fas fa-project-diagram', 'Projetos', pode_projetos) }}
+                {{ nav_link('/kanban', 'fas fa-columns', 'Kanban', pode_kanban) }}
+                {{ nav_link('/tech/', 'fas fa-microchip', 'Painel TECH', pode_tech) }}
             </div>
         </div>
-        {% endif %}
+
+        <!-- Grupo Análises -->
+        <div class="nav-group" data-group="analises">
+            <div class="nav-group-header">
+                <span>Análises</span>
+                <i class="fas fa-chevron-right toggle-icon"></i>
+            </div>
+            <div class="nav-group-items">
+                {{ nav_link('/hub-metricas', 'fas fa-chart-line', 'Métricas', pode_metricas) }}
+                {{ nav_link('/painel-ranking', 'fas fa-trophy', 'Ranking', pode_ranking) }}
+                {{ nav_link('/admin/mrr-historico', 'fas fa-clock-rotate-left', 'Histórico de MRR', pode_mrr) }}
+            </div>
+        </div>
 
         <!-- Grupo Operação -->
         {% set can_see_operacao = is_gestao_ampla or is_gestao_squad or ('operacao_account' in caps) or ('operacao_gt' in caps) %}
@@ -98,35 +89,24 @@
         {% endif %}
 #}
 
-        <!-- Grupo Gestão & CS -->
-        {% if pode_grupos %}
+        <!-- Grupo Clientes & CS -->
         <div class="nav-group" data-group="gestao-cs">
             <div class="nav-group-header">
-                <span>Gestão & CS</span>
+                <span>Clientes &amp; CS</span>
                 <i class="fas fa-chevron-right toggle-icon"></i>
             </div>
             <div class="nav-group-items">
-                <a href="/grupos" class="nav-item">
-                    <i class="fas fa-comments"></i>
-                    <span>Análise de Grupos</span>
-                </a>
-                <a href="/health-score" class="nav-item">
-                    <i class="fas fa-heart-pulse"></i>
-                    <span>Health Score</span>
-                </a>
-                <a href="/steps" class="nav-item">
-                    <i class="fas fa-stairs"></i>
-                    <span>Steps</span>
-                </a>
+                {{ nav_link('/grupos', 'fas fa-comments', 'Grupos', pode_grupos) }}
+                {{ nav_link('/health-score', 'fas fa-heart-pulse', 'Health Score', pode_grupos) }}
+                {{ nav_link('/steps', 'fas fa-stairs', 'Steps', pode_grupos) }}
             </div>
         </div>
-        {% endif %}
 
         {# Grupo Ferramentas: Padrão Nomenclaturas e Prompts GT IA foram retirados do menu.
            Aqui entrará o Repositório de Skills (acervo da operação, sincronizado com o GitHub). #}
 
-        <!-- Grupo Administração / Gestão -->
-        {% if is_admin or pode_mrr %}
+        <!-- Grupo Administração -->
+        {% if is_admin %}
         <div class="nav-group" data-group="administracao">
             <div class="nav-group-header">
                 <span>Administração</span>
@@ -136,7 +116,7 @@
                 {% if is_admin %}
                 <a href="/gerenciar-usuarios" class="nav-item">
                     <i class="fas fa-users-cog"></i>
-                    <span>Gerenciar Usuários</span>
+                    <span>Usuários</span>
                 </a>
                 <a href="/squads" class="nav-item">
                     <i class="fas fa-sitemap"></i>
@@ -149,12 +129,6 @@
                 <a href="/feed-config" class="nav-item">
                     <i class="fas fa-sliders"></i>
                     <span>Configurações do Feed</span>
-                </a>
-                {% endif %}
-                {% if pode_mrr %}
-                <a href="/admin/mrr-historico" class="nav-item">
-                    <i class="fas fa-clock-rotate-left"></i>
-                    <span>Histórico de MRR</span>
                 </a>
                 {% endif %}
             </div>
