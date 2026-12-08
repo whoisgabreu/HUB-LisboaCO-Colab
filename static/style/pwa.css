@@ -131,6 +131,19 @@
         background: rgba(214, 22, 22, 0.1);
     }
 
+    .bottom-nav-item.disabled,
+    .bottom-nav-item.disabled:hover {
+        color: var(--text-muted, #a0a0a0);
+        background: transparent;
+        cursor: not-allowed;
+        opacity: 0.55;
+    }
+
+    .bottom-nav-item.disabled:focus-visible {
+        outline: 1px solid var(--border-color, rgba(255, 255, 255, 0.2));
+        outline-offset: -3px;
+    }
+
     body.has-bottom-nav {
         padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
     }
@@ -244,15 +257,6 @@
         justify-content: center;
     }
     .feed-post-actions { flex-wrap: wrap; }
-}
-
-/* Desabafo */
-@media (max-width: 600px) {
-    .desabafo-wrap { margin: 0.75rem auto 2rem; }
-    .desabafo-composer-acoes { flex-wrap: wrap; }
-    .desabafo-count { margin-left: 0; }
-    .desabafo-meta,
-    .desabafo-mod { flex-wrap: wrap; }
 }
 
 /* Acessos & Cargos */

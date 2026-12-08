@@ -36,15 +36,15 @@ def _item_google(e: dict) -> dict:
     }
 
 
-def _provedor_google(email: str, dias: int = JANELA_AGENDA_DIAS) -> tuple:
-    res = google_agenda_service.listar_eventos(email, dias=dias)
+def _provedor_google(email: str, dias: int = JANELA_AGENDA_DIAS, de=None, ate=None) -> tuple:
+    res = google_agenda_service.listar_eventos(email, dias=dias, inicio=de, fim=ate)
     if not res.get("conectado"):
         return [], {"conectado": False, "total": 0, "erro": res.get("erro")}
     eventos = res.get("eventos") or []
     return [_item_google(e) for e in eventos], {"conectado": True, "total": len(eventos)}
 
 
-def listar_itens(email: str, fontes=None, limite: int = None) -> dict:
+def listar_itens(email: str, fontes=None, limite: int = None, de=None, ate=None) -> dict:
     """Agrega itens de múltiplas fontes (ekyte e google), ordenados por data.
 
     Cada item: {fonte, tipo, titulo, data, rotulo, sub, link, inicio}
@@ -72,7 +72,7 @@ def listar_itens(email: str, fontes=None, limite: int = None) -> dict:
         itens += [_item_ekyte(t) for t in lista]
 
     if "google" in fontes:
-        google_itens, google_info = _provedor_google(email)
+        google_itens, google_info = _provedor_google(email, de=de, ate=ate)
         info["google"] = google_info
         itens += google_itens
 
@@ -128,36 +128,23 @@ def _eventos_hoje(eventos) -> int:
 
 
 def resumo(email: str) -> dict:
-    """Contadores leves para o widget: tarefas em aberto + eventos de hoje."""
-    tarefas_total = 0
+    """Contadores leves para o widget: eventos de hoje e próxima reunião."""
     agenda_hoje = 0
     google_conectado = False
-    atualizando = False
-
-    dados = ekyte_service.listar_tarefas_do_email(email, limite=None)
-    if isinstance(dados, dict):
-        if dados.get("atualizando"):
-            atualizando = True
-        if "erro" not in dados:
-            tarefas_total = dados.get("total") or len(dados.get("tarefas") or [])
+    proxima = None
 
     res = google_agenda_service.listar_eventos(email, dias=JANELA_AGENDA_DIAS)
     google_conectado = bool(res.get("conectado"))
-    proxima = None
     if google_conectado:
         eventos = res.get("eventos") or []
         agenda_hoje = _eventos_hoje(eventos)
         proxima = _proxima_reuniao(eventos)
 
-    out = {
-        "tarefas_total": tarefas_total,
+    return {
         "agenda_hoje": agenda_hoje,
         "google_conectado": google_conectado,
         "proxima_reuniao": proxima,
     }
-    if atualizando:
-        out["atualizando"] = True
-    return out
 
 
 def _proxima_reuniao(eventos):

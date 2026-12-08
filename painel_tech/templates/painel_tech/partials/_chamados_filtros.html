@@ -1,0 +1,68 @@
+{% set status_chamados = {
+  'aberto': {'label': 'Aberto', 'cor': 'ambar'},
+  'em_atendimento': {'label': 'Em atendimento', 'cor': 'azul'},
+  'concluido': {'label': 'Finalizado', 'cor': 'verde'},
+  'fechado': {'label': 'Fechado', 'cor': 'cinza'},
+  'cancelado': {'label': 'Cancelado', 'cor': 'vermelho'}
+} %}
+<form class="filters tech-filters" method="get" action="{{ url_for('painel_tech.projetos_listar') }}">
+  <input type="hidden" name="aba" value="chamados">
+  <div class="search-box tech-search-box">
+    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+    <label class="sr-only" for="chamados-busca">Buscar chamado</label>
+    <input id="chamados-busca" type="search" name="q"
+           placeholder="Buscar por título, solicitante ou cliente..."
+           value="{{ args.get('q', '') }}" autocomplete="off">
+  </div>
+
+  <div class="filter-group tech-filter-group">
+    <div class="tech-filter-field">
+      <label for="chamados-status">Status</label>
+      <span class="filter-item">
+        <select id="chamados-status" name="status" aria-label="Status" data-tech-rich-select>
+          <option value="" data-icon="fa-solid fa-layer-group">Todos</option>
+          {% for chave, meta in status_chamados.items() %}
+          <option value="{{ chave }}" data-color="{{ meta.cor }}" {{ 'selected' if args.get('status') == chave else '' }}>{{ meta.label }}</option>
+          {% endfor %}
+        </select>
+      </span>
+    </div>
+    <div class="tech-filter-field">
+      <label for="chamados-tipo">Tipo</label>
+      <span class="filter-item">
+        <select id="chamados-tipo" name="tipo" aria-label="Tipo" data-tech-rich-select>
+          <option value="" data-icon="fa-solid fa-tags">Todos</option>
+          <option value="cliente" data-color="azul" {{ 'selected' if args.get('tipo') == 'cliente' else '' }}>Cliente</option>
+          <option value="interno" data-color="cinza" {{ 'selected' if args.get('tipo') == 'interno' else '' }}>Tarefa interna</option>
+        </select>
+      </span>
+    </div>
+    <div class="tech-filter-field">
+      <label for="chamados-responsavel">Responsável</label>
+      <span class="filter-item">
+        <select id="chamados-responsavel" name="responsavel" aria-label="Responsável" data-tech-rich-select>
+          <option value="" data-icon="fa-solid fa-users">Todos</option>
+          {% for membro in membros %}
+          <option value="{{ membro.id }}" data-avatar-email="{{ membro.email or '' }}" {{ 'selected' if args.get('responsavel') == membro.id|string else '' }}>{{ membro.nome }}</option>
+          {% endfor %}
+        </select>
+      </span>
+    </div>
+    <label class="tech-filter-field tech-date-field">
+      <span>De</span>
+      <span class="filter-item"><i class="fa-regular fa-calendar" aria-hidden="true"></i><input type="date" name="de" value="{{ args.get('de', '') }}" aria-label="Data inicial"></span>
+    </label>
+    <label class="tech-filter-field tech-date-field">
+      <span>Até</span>
+      <span class="filter-item"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i><input type="date" name="ate" value="{{ args.get('ate', '') }}" aria-label="Data final"></span>
+    </label>
+  </div>
+
+  <div class="tech-filter-footer">
+    <span class="tech-attention-filter">Filtros aplicados por data de abertura do chamado.</span>
+    <div class="tech-filter-actions">
+      <a class="btn-secondary" href="{{ url_limpar }}">Limpar</a>
+      <button class="btn-primary" type="submit"><i class="fa-solid fa-filter" aria-hidden="true"></i> Filtrar</button>
+    </div>
+  </div>
+</form>

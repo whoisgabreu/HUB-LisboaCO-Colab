@@ -22,6 +22,11 @@ def create_app():
     app = Flask(__name__)
     app.secret_key = os.getenv("SECRET_KEY", "painel-tech-dev")
     app.register_blueprint(bp)
+
+    from .chamados.hub_integration import register as register_chamados
+
+    register_chamados(app)
+
     ui.registrar(app)
     app.jinja_env.globals["csrf_token"] = lambda: security.novo_token(app)
 

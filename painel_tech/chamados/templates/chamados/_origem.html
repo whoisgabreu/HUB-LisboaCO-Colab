@@ -1,0 +1,19 @@
+<div class="chamado-origem">
+  <span class="chamado-origem-item">
+    <i class="fa-regular fa-user" aria-hidden="true"></i>
+    Aberto por <strong>{{ c.solicitante_nome }}</strong>
+  </span>
+  <span class="chamado-origem-item">
+    <i class="fa-regular fa-clock" aria-hidden="true"></i>
+    {{ c.aberto_em_br }}
+  </span>
+  {% if c.tipo == 'cliente' %}
+  <span class="chamado-origem-tag chamado-origem-cliente">
+    <i class="fa-solid fa-building" aria-hidden="true"></i> Cliente: {{ c.cliente_nome }}
+  </span>
+  {% else %}
+  <span class="chamado-origem-tag">
+    <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i> Tarefa interna
+  </span>
+  {% endif %}
+</div>

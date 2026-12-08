@@ -65,13 +65,43 @@ def _contexto_kanban():
     )
 
 
-@bp.route("/projetos")
+@bp.route("/trabalho")
 def projetos_listar():
+    if request.args.get("aba") == "chamados":
+        from ..chamados.context import contexto_lista
+
+        parametros = {
+            chave: valor for chave, valor in request.args.items() if chave != "aba"
+        }
+        contexto = contexto_lista(request.args)
+        contexto.update(
+            {
+                "aba": "chamados",
+                "url_geral": url_for(
+                    "painel_tech.projetos_listar", **parametros
+                ),
+                "url_kanban": url_for(
+                    "painel_tech.projetos_listar", aba="kanban", **parametros
+                ),
+                "url_chamados": url_for(
+                    "painel_tech.projetos_listar", aba="chamados", **parametros
+                ),
+                "pode_ver_projetos": contexto["pode_gerir"],
+                "chamados_aba": True,
+            }
+        )
+        return render_template("painel_tech/projetos_chamados.html", **contexto)
+
     contexto = view_utils.contexto_lista_projetos(request.args)
     if contexto["aba"] == "kanban":
         contexto = kanban_layout.aplicar_contexto(contexto)
         return render_template("painel_tech/projetos_kanban.html", **contexto)
     return render_template("painel_tech/projetos.html", **contexto)
+
+
+@bp.route("/projetos")
+def projetos_legado():
+    return redirect(url_for("painel_tech.projetos_listar", **request.args))
 
 
 @bp.route("/projetos/export.csv")

@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/static/style/notificacoes.css">
 <link rel="stylesheet" href="/static/style/chat.css">
 <link rel="stylesheet" href="/static/style/hub-modal.css">
+<link rel="stylesheet" href="/static/style/chamados-hub.css">
 <script src="/static/js/notificacoes.js" defer></script>
 <script src="/static/js/chat.js" defer></script>
 <script src="/static/js/hub-modal.js" defer></script>
@@ -24,6 +25,9 @@
     </div>
 
     <div class="header-right">
+        <a href="{{ url_for('chamados.novo', layout='hub') }}" class="notif-bell header-ticket-btn" title="Abrir chamado" aria-label="Abrir chamado">
+            <i class="fa-solid fa-ticket"></i>
+        </a>
         <button id="notifBell" class="notif-bell" title="Notificações" onclick="Notificacoes.toggle(event)">
             <i class="fa-regular fa-bell"></i>
             <span id="notifBadge" class="notif-badge" style="display:none;">0</span>

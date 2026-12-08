@@ -1835,3 +1835,144 @@ body.tema-claro .agenda-seguir { background: rgba(214, 22, 22, 0.05); }
     .feed-post-midia .feed-midia-img,
     .feed-midia-slide .feed-midia-img { max-height: 380px; }
 }
+
+/* Rail direito do Feed — widgets de trabalho */
+.agenda-widget-btn { text-decoration: none; }
+
+.feed-widget-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.feed-widget-stats > div {
+  padding: 0.55rem 0.65rem;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+}
+.feed-widget-stats span {
+  display: block;
+  font-size: 0.64rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+.feed-widget-stats strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 1.15rem;
+  line-height: 1.1;
+  color: var(--text-main);
+}
+
+.feed-widget-next {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.65rem;
+  margin-bottom: 0.6rem;
+  background: rgba(214, 22, 22, 0.05);
+  border: 1px solid rgba(214, 22, 22, 0.18);
+  border-radius: 10px;
+}
+.feed-widget-next .feed-widget-rank {
+  flex: 0 0 auto;
+}
+.feed-widget-next strong {
+  display: block;
+  overflow: hidden;
+  color: var(--text-main);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.feed-widget-next small {
+  display: block;
+  margin-top: 1px;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+}
+
+.feed-widget-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.feed-widget-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.65rem;
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--text-main);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.feed-widget-btn:hover {
+  border-color: var(--accent-red, #d61616);
+  color: var(--accent-red, #d61616);
+  text-decoration: none;
+}
+.feed-widget-btn.primary {
+  background: var(--accent-red, #d61616);
+  border-color: var(--accent-red, #d61616);
+  color: #fff;
+}
+.feed-widget-btn.primary:hover {
+  background: #b81414;
+  color: #fff;
+}
+
+.feed-widget-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+.feed-widget-shortcut {
+  display: flex;
+  min-height: 58px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.65rem;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  color: var(--text-main);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.feed-widget-shortcut i {
+  color: var(--accent-red, #d61616);
+  font-size: 0.9rem;
+}
+.feed-widget-shortcut:hover {
+  background: rgba(214, 22, 22, 0.05);
+  border-color: var(--accent-red, #d61616);
+  color: var(--accent-red, #d61616);
+  text-decoration: none;
+}
+.feed-widget-shortcut.primary {
+  background: rgba(214, 22, 22, 0.08);
+  border-color: rgba(214, 22, 22, 0.24);
+}
+.feed-widget-shortcut.primary i,
+.feed-widget-shortcut.primary span {
+  color: var(--accent-red, #d61616);
+}
+
+.feed-widget-projetos a.perfil-projeto,
+#feedWidgetProjetos a.perfil-projeto {
+  display: block;
+  text-decoration: none;
+}

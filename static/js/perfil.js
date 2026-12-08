@@ -196,13 +196,51 @@
         });
     }
 
-    window.Perfil = { abrirEdicao: abrirEdicao, fecharEdicao: fecharEdicao, salvarEdicao: salvarEdicao };
+    function configuracoesAbas() {
+        ['perfilAbaPosts', 'perfilAbaSalvos', 'perfilAbaInteracoes'].forEach(function (id) {
+            const botao = document.getElementById(id);
+            if (botao) botao.addEventListener('click', esconderChamados);
+        });
+    }
+
+    function mostrarChamados() {
+        const layout = document.querySelector('.feed-layout');
+        const painel = document.getElementById('perfilChamados');
+        if (layout) layout.style.display = 'none';
+        if (painel) painel.style.display = '';
+        ['perfilAbaPosts', 'perfilAbaSalvos', 'perfilAbaInteracoes'].forEach(function (id) {
+            const botao = document.getElementById(id);
+            if (botao) botao.classList.remove('ativa');
+        });
+        const abaChamados = document.getElementById('perfilAbaChamados');
+        if (abaChamados) abaChamados.classList.add('ativa');
+    }
+
+    function esconderChamados() {
+        const layout = document.querySelector('.feed-layout');
+        const painel = document.getElementById('perfilChamados');
+        if (layout) layout.style.display = '';
+        if (painel) painel.style.display = 'none';
+        const abaChamados = document.getElementById('perfilAbaChamados');
+        if (abaChamados) abaChamados.classList.remove('ativa');
+    }
+
+    window.Perfil = {
+        abrirEdicao: abrirEdicao,
+        fecharEdicao: fecharEdicao,
+        salvarEdicao: salvarEdicao,
+        mostrarChamados: mostrarChamados,
+        esconderChamados: esconderChamados,
+    };
 
     document.addEventListener('DOMContentLoaded', function () {
         carregarResumo();
         carregarProjetos();
         carregarAtividade();
         configurarFoto();
+        configuracoesAbas();
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('aba') === 'chamados') mostrarChamados();
         const modal = document.getElementById('perfilEditModal');
         if (modal) {
             modal.addEventListener('click', function (e) { if (e.target === modal) fecharEdicao(); });

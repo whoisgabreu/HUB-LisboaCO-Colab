@@ -1,0 +1,21 @@
+{% extends "painel_tech/base.html" %}
+{% block title %}{{ chamado.titulo }} — Painel TECH{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="{{ url_for('painel_tech.static', filename='css/chamados.css') }}">
+{% endblock %}
+{% block cabecalho %}Chamado{% endblock %}
+{% block subtitulo %}{{ chamado.titulo }}{% endblock %}
+{% block acoes %}
+<a class="btn btn-secundario" href="{{ url_for('painel_tech.projetos_listar', aba='chamados') }}">
+  <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar aos chamados
+</a>
+{% endblock %}
+{% block conteudo %}
+{% include "chamados/_detalhe_conteudo.html" %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('painel_tech.static', filename='js/chamados.js') }}" defer></script>
+<script src="{{ url_for('painel_tech.static', filename='js/chamados-fila.js') }}" defer></script>
+<script src="{{ url_for('painel_tech.static', filename='js/chamados-chat.js') }}" defer></script>
+<script src="{{ url_for('painel_tech.static', filename='js/chamados-detalhe.js') }}" defer></script>
+{% endblock %}

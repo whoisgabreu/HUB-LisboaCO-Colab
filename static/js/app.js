@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initUserDropdown();
     highlightActiveLink();
     initSidebarGroups();
+    initDisabledNavItems();
     disableSearchAutofill();
 });
 
@@ -138,6 +139,30 @@ function initSidebarGroups() {
         if (group.querySelector('.nav-item.active')) {
             group.classList.add('is-open');
         }
+    });
+}
+
+function initDisabledNavItems() {
+    const itens = document.querySelectorAll('.nav-item.disabled, .bottom-nav-item.disabled');
+    if (!itens.length) return;
+
+    const avisar = (el, event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const nome = el.getAttribute('data-tela-nome') || 'essa tela';
+        const mensagem = `Você não tem acesso a essa tela. Solicite à coordenação para liberar o acesso à tela ${nome}.`;
+        if (typeof window.showToast === 'function') {
+            window.showToast(mensagem, 'info');
+        }
+    };
+
+    itens.forEach((el) => {
+        el.addEventListener('click', (event) => avisar(el, event));
+        el.addEventListener('keydown', (event) => {
+            if (event.key === ' ' || event.key === 'Spacebar') {
+                avisar(el, event);
+            }
+        });
     });
 }
 

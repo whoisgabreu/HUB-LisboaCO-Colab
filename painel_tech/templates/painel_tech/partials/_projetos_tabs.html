@@ -1,8 +1,14 @@
+{% set ver_projetos = pode_ver_projetos if pode_ver_projetos is defined else True %}
 <div class="tabs-container tech-secondary-tabs" aria-label="Visualização dos projetos">
-  <a class="tab-btn {{ 'active' if aba != 'kanban' else '' }}" href="{{ url_geral }}">
-    <i class="fa-solid fa-table-list" aria-hidden="true"></i> Visão geral
+  {% if ver_projetos %}
+  <a class="tab-btn {{ 'active' if aba not in ('kanban', 'chamados') else '' }}" href="{{ url_geral }}">
+    <i class="fa-solid fa-table-list" aria-hidden="true"></i> Projetos
   </a>
   <a class="tab-btn {{ 'active' if aba == 'kanban' else '' }}" href="{{ url_kanban }}">
     <i class="fa-solid fa-table-columns" aria-hidden="true"></i> Kanban
+  </a>
+  {% endif %}
+  <a class="tab-btn {{ 'active' if aba == 'chamados' else '' }}" href="{{ url_chamados }}">
+    <i class="fa-solid fa-ticket" aria-hidden="true"></i> Chamados
   </a>
 </div>

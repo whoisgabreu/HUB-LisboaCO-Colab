@@ -26,6 +26,15 @@ def _pode_ver() -> bool:
     return _pode_editar() or permissions.pode_tela("tech", "ver")
 
 
+def _aba_chamados_liberada() -> bool:
+    """Permite que qualquer usuário logado abra apenas a aba de chamados."""
+    return (
+        request.endpoint
+        in ("painel_tech.projetos_listar", "painel_tech.projetos_legado")
+        and request.args.get("aba") == "chamados"
+    )
+
+
 def register(app):
     """Registra o painel no app do HUB. Idempotente."""
     if "painel_tech" in app.blueprints:
@@ -38,7 +47,7 @@ def register(app):
     def _guard():
         if "nome" not in session:
             return redirect(url_for("login"))
-        if request.method not in ESCRITA and not _pode_ver():
+        if request.method not in ESCRITA and not _pode_ver() and not _aba_chamados_liberada():
             return redirect(url_for("feed"))
         if request.method in ESCRITA:
             if not _pode_editar():

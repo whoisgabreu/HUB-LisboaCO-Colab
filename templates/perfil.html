@@ -10,11 +10,13 @@
     <link rel="stylesheet" href="static/style/styles.css">
     <link rel="stylesheet" href="static/style/tema-claro.css">
     <link rel="stylesheet" href="static/style/feed.css">
+    <link rel="stylesheet" href="{{ url_for('painel_tech.static', filename='css/chamados.css') }}">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
     <script src="static/js/app.js" defer></script>
     <script src="static/js/feed.js" defer></script>
     <script src="static/js/agenda.js" defer></script>
     <script src="static/js/perfil.js" defer></script>
+    <script src="{{ url_for('painel_tech.static', filename='js/chamados-fila.js') }}" defer></script>
     {% include "components/icon_title.html" %}
 </head>
 
@@ -29,6 +31,16 @@
 
         <div class="main-content">
             <main class="main-container feed-page">
+                {% with mensagens = get_flashed_messages(with_categories=true) %}
+                {% if mensagens %}
+                <div class="perfil-flashes">
+                    {% for categoria, mensagem in mensagens %}
+                    <div class="flash flash-{{ categoria }}">{{ mensagem }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% endwith %}
+
                 {% set modo_perfil = session.email %}
 
                 <div class="perfil-cabecalho">
@@ -75,6 +87,9 @@
                     <button type="button" class="perfil-aba" id="perfilAbaInteracoes" onclick="Feed.modoPerfil('interacoes')">
                         <i class="fa-solid fa-comments"></i> Interações
                     </button>
+                    <button type="button" class="perfil-aba" id="perfilAbaChamados" onclick="Perfil.mostrarChamados()">
+                        <i class="fa-solid fa-ticket"></i> Meus Chamados
+                    </button>
                 </div>
 
                 {# Remuneração escondida por ora (reativar quando a remuneração for usada). #}
@@ -108,6 +123,11 @@
                             </div>
                         </div>
                     </aside>
+                </div>
+
+                <div id="perfilChamados" class="perfil-chamados" style="display:none;"
+                     data-chamado-posicoes-url="{{ url_for('chamados.posicoes_fila') }}">
+                    {% include "chamados/_meus.html" %}
                 </div>
 
                 <div class="perfil-card-atividade">

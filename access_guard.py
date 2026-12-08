@@ -51,13 +51,8 @@ _MAPA = [
     ("/hub-cs-cx", "cs_cx"),
     ("/padrao-nomenclaturas", "nomenclaturas"),
     ("/prompts-gt-ia", "prompts"),
-    ("/api/desabafo", "desabafo"),
-    ("/desabafo", "desabafo"),
 ]
 _MAPA.sort(key=lambda par: len(par[0]), reverse=True)
-
-# Rotas de escrita liberadas com nível 'ver' (ex.: qualquer logado pode postar no Desabafo)
-_POST_COM_VER = {"/api/desabafo"}
 
 
 def tela_do_path(path: str):
@@ -91,9 +86,7 @@ def init_app(app):
             return None
         nivel = "ver" if request.method in ("GET", "HEAD", "OPTIONS") else "editar"
         if request.method not in ("GET", "HEAD", "OPTIONS"):
-            if request.path in _POST_COM_VER:
-                nivel = "ver"
-            elif _escrita_projeto_responsavel(request.path):
+            if _escrita_projeto_responsavel(request.path):
                 # Autorização fina é feita no endpoint (responsável pelo projeto
                 # pode não ter 'editar' na tela de projetos).
                 nivel = "ver"

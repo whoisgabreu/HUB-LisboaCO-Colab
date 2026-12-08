@@ -46,6 +46,7 @@ from dashboard_grupos.hub_integration import register as register_dashboard_grup
 from feed.hub_integration import register as register_feed
 from chat.hub_integration import register as register_chat
 from painel_tech.hub_integration import register as register_painel_tech
+from painel_tech.chamados.hub_integration import register as register_chamados
 import access_guard
 import permissions
 
@@ -70,24 +71,11 @@ register_chat(app)
 # Painel Gerencial TECH (blueprint isolado, acessível em /tech)
 register_painel_tech(app)
 
+# Chamados FIFO (blueprint isolado, acessível em /tech/chamados)
+register_chamados(app)
+
 # Guard central de acesso por tela (modelo v2_usuario_telas)
 access_guard.init_app(app)
-
-
-# Desabafo: não registrar a rota no log de acesso (anonimato)
-import logging
-
-
-class _FiltroDesabafo(logging.Filter):
-    def filter(self, record):
-        try:
-            msg = record.getMessage()
-        except Exception:
-            return True
-        return not ("/api/desabafo" in msg or "POST /desabafo" in msg)
-
-
-logging.getLogger("werkzeug").addFilter(_FiltroDesabafo())
 
 
 @app.route("/favicon.ico")
@@ -1829,7 +1817,9 @@ def feed_post(post_id):
 @check_session
 def perfil():
     """Tela de perfil do usuário: postagens e itens salvos."""
-    return render_template("perfil.html")
+    from painel_tech.chamados.context import contexto_meus
+
+    return render_template("perfil.html", meus_chamados=contexto_meus())
 
 
 @app.route("/api/ekyte/tarefas", methods=["GET"])
@@ -1869,14 +1859,21 @@ def api_agenda_items():
         return jsonify({"erro": "nao_logado"}), 401
     fontes = request.args.get("fontes") or "ekyte"
     limite = request.args.get("limite", type=int)
-    return jsonify(listar_itens(email, fontes=fontes, limite=limite))
+    de = request.args.get("de")
+    ate = request.args.get("ate")
+    return jsonify(
+        listar_itens(email, fontes=fontes, limite=limite, de=de, ate=ate)
+    )
 
 
 @app.route("/minha-agenda", methods=["GET"])
 @check_session
 def minha_agenda():
-    """Página completa com tarefas (Ekyte) e eventos (Google Agenda, futura)."""
-    return render_template("minha_agenda.html")
+    """Página completa de calendário com os eventos da Google Agenda."""
+    return render_template(
+        "minha_agenda.html",
+        ekyte_web_url=(os.getenv("EKYTE_WEB_URL") or "").strip(),
+    )
 
 
 @app.route("/api/perfil", methods=["GET"])
@@ -2797,101 +2794,23 @@ def api_admin_usuario_acessos(email):
     return jsonify({"status": "success"})
 
 
-# ─── DESABAFO (100% anônimo) ────────────────────────────────────────────────
-_DESABAFO_RATE = {}
-_DESABAFO_LIMITE = 5
-_DESABAFO_JANELA = 600  # 10 min
-
-
-def _desabafo_rate_ok():
-    import time as _time
-
-    chave = session.get("desabafo_rl")
-    if not chave:
-        chave = os.urandom(8).hex()
-        session["desabafo_rl"] = chave
-    agora = _time.time()
-    hist = [t for t in _DESABAFO_RATE.get(chave, []) if agora - t < _DESABAFO_JANELA]
-    if len(hist) >= _DESABAFO_LIMITE:
-        _DESABAFO_RATE[chave] = hist
-        return False
-    hist.append(agora)
-    _DESABAFO_RATE[chave] = hist
-    return True
-
-
-def _pode_moderar_desabafo():
-    return (
-        permissions.is_admin()
-        or permissions.is_gestao_ampla()
-        or permissions.pode_editar_tela("desabafo")
-    )
+# ─── DESABAFO REMOVIDO: compatibilidade de links antigos ──────────────────────
 
 
 @app.route("/desabafo")
+@app.route("/desabafo/<path:resto>")
 @check_session
-def desabafo_page():
-    return render_template("desabafo.html")
+def desabafo_removido(resto=None):
+    return redirect(url_for("feed"))
 
 
 @app.route("/api/desabafo", methods=["GET", "POST"])
+@app.route("/api/desabafo/<path:resto>", methods=["GET", "POST"])
 @check_session
-def api_desabafo():
-    from services import desabafo_service
-
+def api_desabafo_removido(resto=None):
     if request.method == "GET":
-        mod = _pode_moderar_desabafo()
-        cursor = request.args.get("cursor", type=int)
-        itens = desabafo_service.listar(
-            cursor=cursor, limite=20, incluir_ocultos=mod,
-            incluir_audit_ref=mod,
-        )
-        return jsonify({"itens": itens, "pode_moderar": mod})
-
-    data = request.get_json(silent=True) or {}
-    conteudo = (data.get("conteudo") or "").strip()
-    categoria = (data.get("categoria") or "").strip()[:40] or None
-    if not conteudo:
-        return jsonify({"error": "Escreva algo antes de publicar."}), 400
-    if len(conteudo) > 1000:
-        return jsonify({"error": "Máximo de 1000 caracteres."}), 400
-    if not _desabafo_rate_ok():
-        return jsonify({"error": "Muitas publicações em pouco tempo. Tente novamente mais tarde."}), 429
-    try:
-        novo = desabafo_service.criar(
-            conteudo,
-            categoria,
-            session.get("nome"),
-            session.get("email"),
-        )
-    except desabafo_service.DesabafoAuditConfigError:
-        return jsonify({"error": "Auditoria do Desabafo não configurada."}), 503
-    except Exception:
-        return jsonify({"error": "Erro ao publicar."}), 500
-    return jsonify({"status": "success", "id": (novo or {}).get("id")})
-
-
-@app.route("/api/desabafo/<int:post_id>/ocultar", methods=["POST"])
-@check_session
-def api_desabafo_ocultar(post_id):
-    from services import desabafo_service
-
-    if not _pode_moderar_desabafo():
-        return jsonify({"error": "Sem permissão."}), 403
-    oculto = bool((request.get_json(silent=True) or {}).get("oculto", True))
-    desabafo_service.ocultar(post_id, oculto)
-    return jsonify({"status": "success"})
-
-
-@app.route("/api/desabafo/<int:post_id>/excluir", methods=["POST"])
-@check_session
-def api_desabafo_excluir(post_id):
-    from services import desabafo_service
-
-    if not _pode_moderar_desabafo():
-        return jsonify({"error": "Sem permissão."}), 403
-    desabafo_service.excluir(post_id)
-    return jsonify({"status": "success"})
+        return redirect(url_for("feed"))
+    return jsonify({"erro": "Funcionalidade removida."}), 410
 
 
 # ─── CONFIGURAÇÕES DO FEED (ADMIN, v2_) ──────────────────────────────────────

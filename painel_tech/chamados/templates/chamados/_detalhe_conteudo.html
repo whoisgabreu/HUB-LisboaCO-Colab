@@ -1,0 +1,215 @@
+{% from "painel_tech/_macros.html" import tag %}
+{% set status_meta = {
+  'aberto': {'label': 'Aberto', 'cor': 'ambar'},
+  'em_atendimento': {'label': 'Em atendimento', 'cor': 'azul'},
+  'concluido': {'label': 'Finalizado', 'cor': 'verde'},
+  'fechado': {'label': 'Fechado', 'cor': 'cinza'},
+  'cancelado': {'label': 'Cancelado', 'cor': 'vermelho'}
+} %}
+{% set c = chamado %}
+
+<div class="chamado-detalhe-pagina" data-chamado-posicoes-url="{{ url_for('chamados.posicoes_fila') }}">
+  {% if layout_detalhe == 'tech' %}
+  <div class="chamado-detalhe-badges chamado-detalhe-badges-topo">
+    {% if chamado.status == 'aberto' %}
+    <span class="chamado-detalhe-id">Posição na fila <span data-chamado-posicao="{{ chamado.id }}"><span data-chamado-posicao-valor>#{{ chamado.posicao_fila }}</span></span></span>
+    {% else %}
+    <span class="chamado-detalhe-id">{{ status_meta[chamado.status].label }}</span>
+    {% endif %}
+    {{ tag(status_meta[chamado.status].cor, status_meta[chamado.status].label) }}
+    {% if chamado.tipo == 'cliente' %}
+    {{ tag('azul', 'Cliente: ' ~ (chamado.cliente_nome or '—')) }}
+    {% else %}
+    {{ tag('cinza', 'Tarefa interna') }}
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="chamado-detalhe-topo">
+    <div>
+      {% if chamado.status == 'aberto' %}
+      <span class="chamado-detalhe-id">Posição na fila <span data-chamado-posicao="{{ chamado.id }}"><span data-chamado-posicao-valor>#{{ chamado.posicao_fila }}</span></span></span>
+      {% else %}
+      <span class="chamado-detalhe-id">{{ status_meta[chamado.status].label }}</span>
+      {% endif %}
+      <h2>{{ chamado.titulo }}</h2>
+      <div class="chamado-detalhe-badges">
+        {{ tag(status_meta[chamado.status].cor, status_meta[chamado.status].label) }}
+        {% if chamado.tipo == 'cliente' %}
+        {{ tag('azul', 'Cliente: ' ~ (chamado.cliente_nome or '—')) }}
+        {% else %}
+        {{ tag('cinza', 'Tarefa interna') }}
+        {% endif %}
+      </div>
+    </div>
+    <a class="btn btn-secundario btn-compacto" href="{{ url_for('perfil', aba='chamados') }}">
+      <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Voltar
+    </a>
+  </div>
+  {% endif %}
+
+  <div class="chamado-detalhe-grid">
+    <div class="chamado-detalhe-principal">
+      <section class="chamado-solicitacao-card" aria-labelledby="chamado-solicitacao-titulo">
+        <header class="chamado-solicitacao-head">
+          <div>
+            <h3 id="chamado-solicitacao-titulo"><i class="fa-regular fa-file-lines" aria-hidden="true"></i> O que foi solicitado</h3>
+            <p>Detalhes enviados na abertura do chamado.</p>
+          </div>
+        </header>
+        <div class="chamado-solicitacao-corpo">
+          <div class="chamado-solicitacao-meta">
+            <span><i class="fa-regular fa-user" aria-hidden="true"></i> <strong>Solicitante:</strong> {{ chamado.solicitante_nome or '—' }}</span>
+            <span><i class="fa-regular fa-clock" aria-hidden="true"></i> <strong>Aberto em:</strong> {{ chamado.aberto_em_br }}</span>
+            {% if chamado.tipo == 'cliente' %}
+            <span><i class="fa-solid fa-building" aria-hidden="true"></i> <strong>Cliente:</strong> {{ chamado.cliente_nome or '—' }}</span>
+            {% else %}
+            <span><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i> <strong>Origem:</strong> Tarefa interna</span>
+            {% endif %}
+          </div>
+          <div class="chamado-solicitacao-descricao" data-chamado-descricao>
+            <p>{{ chamado.descricao or 'Sem descrição.' }}</p>
+          </div>
+          <button type="button" class="chamado-solicitacao-toggle" data-chamado-descricao-toggle hidden>Ver mais</button>
+        </div>
+      </section>
+
+      <section class="chamado-chat-card" aria-labelledby="chamado-chat-titulo">
+      <header class="chamado-chat-head">
+        <div>
+          <h3 id="chamado-chat-titulo"><i class="fa-regular fa-comments" aria-hidden="true"></i> Conversa</h3>
+          <p>Mensagens entre quem abriu e quem está atendendo.</p>
+        </div>
+        <span class="chamado-contagem">{{ comentarios|length }}</span>
+      </header>
+
+      <div class="chamado-chat" data-chamado-chat
+           data-chamado-id="{{ chamado.id }}"
+           data-poll-url="{{ url_for('chamados.comentar', chamado_id=chamado.id) }}"
+           data-post-url="{{ url_for('chamados.comentar', chamado_id=chamado.id) }}"
+           data-ultimo-id="{{ ultimo_comentario }}">
+        <div class="chamado-chat-mensagens" data-chamado-chat-mensagens>
+          {% include "chamados/_comentarios.html" %}
+        </div>
+
+        {% if ativo %}
+        <form class="chamado-chat-form" data-chamado-chat-form method="post"
+              action="{{ url_for('chamados.comentar', chamado_id=chamado.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <textarea name="texto" rows="2" maxlength="2000" required
+                    placeholder="Escreva uma mensagem..." aria-label="Mensagem do chamado"></textarea>
+          <button class="btn btn-primario btn-compacto" type="submit">
+            <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Enviar
+          </button>
+        </form>
+        {% else %}
+        <p class="chamado-chat-encerrado">
+          <i class="fa-solid fa-lock" aria-hidden="true"></i>
+          Chamado encerrado. O histórico está disponível apenas para leitura.
+        </p>
+        {% endif %}
+      </div>
+    </section>
+    </div>
+
+    <aside class="chamado-lateral">
+      <section class="chamado-lateral-card" aria-labelledby="chamado-info-titulo">
+        <h3 id="chamado-info-titulo">Informações</h3>
+        <dl class="chamado-info-lista">
+          <div><dt>Responsável</dt><dd>{{ chamado.responsavel_nome or 'Não atribuído' }}</dd></div>
+          {% if chamado.atendido_em_br %}<div><dt>Iniciado em</dt><dd>{{ chamado.atendido_em_br }}</dd></div>{% endif %}
+          {% if chamado.concluido_em_br %}<div><dt>Finalizado em</dt><dd>{{ chamado.concluido_em_br }}</dd></div>{% endif %}
+          {% if chamado.encerrado_em_br %}<div><dt>Encerrado em</dt><dd>{{ chamado.encerrado_em_br }}</dd></div>{% endif %}
+          {% if chamado.projeto_nome %}
+          <div><dt>Projeto TECH</dt><dd><a href="{{ url_for('painel_tech.projeto_detalhe', projeto_id=chamado.projeto_id) }}">{{ chamado.projeto_nome }}</a></dd></div>
+          {% endif %}
+          {% if chamado.encerrado_por_nome %}<div><dt>Encerrado por</dt><dd>{{ chamado.encerrado_por_nome }}</dd></div>{% endif %}
+          {% if chamado.motivo_encerramento %}<div><dt>Motivo</dt><dd>{{ chamado.motivo_encerramento }}</dd></div>{% endif %}
+          {% if chamado.observacao_conclusao %}<div><dt>Observação</dt><dd>{{ chamado.observacao_conclusao }}</dd></div>{% endif %}
+        </dl>
+      </section>
+
+      {% if pode_gerir %}
+      <section class="chamado-lateral-card" aria-labelledby="chamado-acoes-titulo">
+        <h3 id="chamado-acoes-titulo">Ações</h3>
+
+        {% if chamado.status == 'aberto' %}
+        <form method="post" action="{{ url_for('chamados.iniciar', chamado_id=chamado.id) }}" class="chamado-acao-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="origem" value="detalhe">
+          <button class="btn btn-primario btn-compacto" type="submit"
+                  {% if not proximo or proximo.id != chamado.id %}disabled title="Respeite a ordem FIFO."{% endif %}>
+            <i class="fa-solid fa-play" aria-hidden="true"></i> Iniciar atendimento
+          </button>
+          {% if not proximo or proximo.id != chamado.id %}
+          <p class="ajuda">Aguarde a vez{% if proximo %}; o próximo da fila é #{{ proximo.id }}{% endif %}.</p>
+          {% endif %}
+        </form>
+        {% elif chamado.status == 'em_atendimento' %}
+        <form method="post" action="{{ url_for('chamados.concluir', chamado_id=chamado.id) }}" class="chamado-acao-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="origem" value="detalhe">
+          <input type="text" name="observacao" maxlength="300" placeholder="Observação da finalização (opcional)">
+          <button class="btn btn-primario btn-compacto" type="submit">
+            <i class="fa-solid fa-check" aria-hidden="true"></i> Finalizar
+          </button>
+        </form>
+        {% endif %}
+
+        {% if chamado.status in ('aberto', 'em_atendimento') %}
+        <form method="post" action="{{ url_for('chamados.fechar', chamado_id=chamado.id) }}" class="chamado-acao-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="origem" value="detalhe">
+          <input type="text" name="motivo" maxlength="300" placeholder="Motivo do fechamento (opcional)">
+          <button class="btn btn-secundario btn-compacto" type="submit">
+            <i class="fa-solid fa-lock" aria-hidden="true"></i> Fechar
+          </button>
+        </form>
+
+        <form method="post" action="{{ url_for('chamados.cancelar', chamado_id=chamado.id) }}" class="chamado-acao-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="origem" value="detalhe">
+          <input type="text" name="motivo" maxlength="300" required placeholder="Motivo do cancelamento (obrigatório)">
+          <button class="btn btn-perigo btn-compacto" type="submit">
+            <i class="fa-solid fa-ban" aria-hidden="true"></i> Cancelar
+          </button>
+        </form>
+
+        <form method="post" action="{{ url_for('chamados.transferir', chamado_id=chamado.id) }}" class="chamado-acao-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="chamado-transferir">Transferir para</label>
+          <select id="chamado-transferir" name="responsavel_id" required>
+            <option value="">Selecione o atendente</option>
+            {% for membro in membros %}
+            {% if membro.id != chamado.responsavel_id %}
+            <option value="{{ membro.id }}">{{ membro.nome }}</option>
+            {% endif %}
+            {% endfor %}
+          </select>
+          <button class="btn btn-secundario btn-compacto" type="submit">
+            <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i> Transferir
+          </button>
+        </form>
+        {% endif %}
+
+        <div class="chamado-lateral-vincular">
+          {% set origem_detalhe = true %}
+          {% include "chamados/_vincular.html" %}
+        </div>
+      </section>
+
+      {% elif chamado.status == 'aberto' %}
+      <section class="chamado-lateral-card" aria-labelledby="chamado-acoes-titulo">
+        <h3 id="chamado-acoes-titulo">Ações</h3>
+        <form method="post" action="{{ url_for('chamados.cancelar', chamado_id=chamado.id) }}" class="chamado-acao-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="origem" value="detalhe">
+          <input type="text" name="motivo" maxlength="300" required placeholder="Motivo do cancelamento (obrigatório)">
+          <button class="btn btn-perigo btn-compacto" type="submit">
+            <i class="fa-solid fa-ban" aria-hidden="true"></i> Cancelar chamado
+          </button>
+        </form>
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+</div>

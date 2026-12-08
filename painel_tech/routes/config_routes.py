@@ -80,6 +80,19 @@ def configuracoes_numeros():
                 config["capacidade"]["limite_ativo_padrao"],
             )
         )
+        chamados_cfg = config.get("chamados", {})
+        chamados_sla_resposta = float(
+            request.form.get(
+                "chamados_sla_primeira_resposta_horas",
+                chamados_cfg.get("sla_primeira_resposta_horas", 8),
+            )
+        )
+        chamados_sla_conclusao = float(
+            request.form.get(
+                "chamados_sla_conclusao_horas",
+                chamados_cfg.get("sla_conclusao_horas", 72),
+            )
+        )
         agenda = config.get("agenda", {})
         expediente = agenda.get("expediente", {})
         almoco = agenda.get("almoco", {})
@@ -114,6 +127,9 @@ def configuracoes_numeros():
     config["saude"]["dias_bloqueio_alerta"] = max(0, dias_bloqueio)
     config["saude"]["dias_sem_movimento"] = max(0, dias_movimento)
     config["capacidade"]["limite_ativo_padrao"] = max(0, limite_ativo)
+    chamados_config = config.setdefault("chamados", {})
+    chamados_config["sla_primeira_resposta_horas"] = chamados_sla_resposta
+    chamados_config["sla_conclusao_horas"] = chamados_sla_conclusao
 
     agenda_config = config.setdefault("agenda", {})
     dias_selecionados = [

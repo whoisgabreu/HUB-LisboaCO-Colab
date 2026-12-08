@@ -286,6 +286,9 @@ def contexto_lista_projetos(args):
     )
     url_geral = url_for("painel_tech.projetos_listar", **parametros)
     url_kanban = url_for("painel_tech.projetos_listar", aba="kanban", **parametros)
+    url_chamados = url_for(
+        "painel_tech.projetos_listar", aba="chamados", **parametros
+    )
     return {
         "linhas": ordenadas,
         "total": len(linhas),
@@ -295,6 +298,7 @@ def contexto_lista_projetos(args):
         "aba": aba,
         "url_geral": url_geral,
         "url_kanban": url_kanban,
+        "url_chamados": url_chamados,
         "url_limpar": url_kanban if aba == "kanban" else url_geral,
         "url_export": url_for("painel_tech.projetos_export", **parametros),
         "chips": chips_filtros(args, membros, "painel_tech.projetos_listar"),

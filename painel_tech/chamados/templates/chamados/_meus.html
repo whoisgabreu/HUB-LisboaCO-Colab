@@ -1,0 +1,115 @@
+{% from "painel_tech/_macros.html" import tag %}
+{% set status_meta = {
+  'aberto': {'label': 'Aberto', 'cor': 'ambar'},
+  'em_atendimento': {'label': 'Em atendimento', 'cor': 'azul'},
+  'concluido': {'label': 'Finalizado', 'cor': 'verde'},
+  'fechado': {'label': 'Fechado', 'cor': 'cinza'},
+  'cancelado': {'label': 'Cancelado', 'cor': 'vermelho'}
+} %}
+{% set secoes = [
+  ('aberto', 'Abertos', 'Nenhum chamado aberto.', 'fa-regular fa-clock', '#d99308', true),
+  ('em_atendimento', 'Em atendimento', 'Nenhum chamado em atendimento.', 'fa-solid fa-wrench', '#3478f6', true),
+  ('concluido', 'Finalizados', 'Nenhum chamado finalizado ainda.', 'fa-solid fa-check', '#159766', false),
+  ('fechado', 'Fechados', 'Nenhum chamado fechado ainda.', 'fa-solid fa-lock', '#7b8798', false),
+  ('cancelado', 'Cancelados', 'Nenhum chamado cancelado ainda.', 'fa-solid fa-ban', '#d61616', false)
+] %}
+
+<div class="perfil-chamados-topo">
+  <div>
+    <h3><i class="fa-solid fa-ticket" aria-hidden="true"></i> Meus chamados</h3>
+    <p>Acompanhe aqui as solicitações que você abriu para o time de tecnologia.</p>
+  </div>
+  <a class="btn-primary" href="{{ url_for('chamados.novo', layout='hub') }}">
+    <i class="fa-solid fa-plus" aria-hidden="true"></i> Abrir chamado
+  </a>
+</div>
+
+<section class="chamados-kpis chamados-kpis-5" aria-label="Resumo dos meus chamados">
+  <div class="chamado-kpi">
+    <span class="chamado-kpi-label">Abertos</span>
+    <span class="chamado-kpi-valor">{{ meus_chamados.abertos }}</span>
+  </div>
+  <div class="chamado-kpi">
+    <span class="chamado-kpi-label">Em atendimento</span>
+    <span class="chamado-kpi-valor">{{ meus_chamados.em_atendimento }}</span>
+  </div>
+  <div class="chamado-kpi">
+    <span class="chamado-kpi-label">Finalizados</span>
+    <span class="chamado-kpi-valor">{{ meus_chamados.concluidos }}</span>
+  </div>
+  <div class="chamado-kpi chamado-kpi-encerrado">
+    <span class="chamado-kpi-label">Fechados</span>
+    <span class="chamado-kpi-valor">{{ meus_chamados.fechados }}</span>
+  </div>
+  <div class="chamado-kpi chamado-kpi-encerrado">
+    <span class="chamado-kpi-label">Cancelados</span>
+    <span class="chamado-kpi-valor">{{ meus_chamados.cancelados }}</span>
+  </div>
+</section>
+
+{% for chave, titulo, vazio, icone, cor, aberto in secoes %}
+{% set itens = meus_chamados.grupos[chave] %}
+<details class="perfil-chamado-grupo" style="--group-color: {{ cor }}" {% if aberto %}open{% endif %}>
+  <summary class="perfil-chamado-grupo-header">
+    <span class="perfil-chamado-grupo-title">{{ titulo }}</span>
+    <span class="perfil-chamado-grupo-meta">
+      <span class="chamado-contagem">{{ itens|length }}</span>
+      <i class="fa-solid fa-chevron-down perfil-chamado-grupo-chevron" aria-hidden="true"></i>
+    </span>
+  </summary>
+  <div class="perfil-chamado-grupo-corpo">
+  {% for c in itens %}
+  <article class="chamado-card {{ 'chamado-card-concluido' if c.status == 'concluido' else '' }} {{ 'chamado-card-encerrado' if c.status in ('fechado', 'cancelado') else '' }}">
+    <div class="chamado-card-top">
+      <span class="chamado-pos {{ 'chamado-pos-atendimento' if c.status == 'em_atendimento' else '' }} {{ 'chamado-pos-concluido' if c.status == 'concluido' else '' }} {{ 'chamado-pos-encerrado' if c.status in ('fechado', 'cancelado') else '' }}">
+        {% if c.status == 'aberto' %}
+        <span data-chamado-posicao="{{ c.id }}">#{{ c.posicao_fila }}</span>
+        {% else %}
+        <i class="{{ icone }}" aria-hidden="true"></i>
+        {% endif %}
+      </span>
+      <div class="chamado-card-titulo">
+        <h3><a href="{{ url_for('chamados.detalhe', chamado_id=c.id) }}">{{ c.titulo }}</a></h3>
+        {% if c.descricao %}<p>{{ c.descricao }}</p>{% endif %}
+      </div>
+      {{ tag(status_meta[c.status].cor, status_meta[c.status].label) }}
+    </div>
+    {% include "chamados/_origem.html" %}
+    <div class="chamado-meta">
+      {% if c.status == 'aberto' %}
+      <span><i class="fa-regular fa-hourglass-half" aria-hidden="true"></i> Na fila há {{ c.espera_segundos | tempo_br }}</span>
+      {% elif c.status == 'em_atendimento' %}
+      <span><i class="fa-solid fa-wrench" aria-hidden="true"></i> Iniciado em {{ c.atendido_em_br }}</span>
+      {% if c.responsavel_nome %}<span><i class="fa-solid fa-user-gear" aria-hidden="true"></i> {{ c.responsavel_nome }}</span>{% endif %}
+      {% elif c.status == 'concluido' %}
+      <span><i class="fa-solid fa-check" aria-hidden="true"></i> Finalizado em {{ c.concluido_em_br }}</span>
+      {% else %}
+      <span><i class="fa-solid fa-lock" aria-hidden="true"></i> Encerrado em {{ c.encerrado_em_br }}</span>
+      {% if c.encerrado_por_nome %}<span><i class="fa-solid fa-user-gear" aria-hidden="true"></i> por {{ c.encerrado_por_nome }}</span>{% endif %}
+      {% endif %}
+    </div>
+    {% if c.motivo_encerramento %}
+    <p class="chamado-motivo"><strong>Motivo:</strong> {{ c.motivo_encerramento }}</p>
+    {% endif %}
+    <div class="chamado-acoes">
+      <a class="btn-secondary" href="{{ url_for('chamados.detalhe', chamado_id=c.id) }}">
+        <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Ver chamado
+      </a>
+      {% if c.status == 'aberto' %}
+      <details class="chamado-cancelar">
+        <summary><i class="fa-solid fa-ban" aria-hidden="true"></i> Cancelar chamado</summary>
+        <form method="post" action="{{ url_for('chamados.cancelar', chamado_id=c.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="text" name="motivo" maxlength="300" required placeholder="Motivo do cancelamento (obrigatório)">
+          <button class="btn-danger" type="submit">Confirmar cancelamento</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+  </article>
+  {% else %}
+  <p class="chamado-vazio">{{ vazio }}</p>
+  {% endfor %}
+  </div>
+</details>
+{% endfor %}
