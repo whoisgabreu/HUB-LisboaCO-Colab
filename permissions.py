@@ -18,7 +18,10 @@ SCHEMA = "plataforma_geral"
 TELAS_ADMIN_ONLY = {"usuarios", "squads", "acessos", "feed_config"}
 
 # Telas sempre liberadas ou sem rota: não entram na matriz de acessos.
-TELAS_FORA_DA_MATRIZ = {"feed", "perfil", "minha_agenda"}
+TELAS_FORA_DA_MATRIZ = {
+    "feed", "perfil", "minha_agenda",
+    "nomenclaturas", "prompts", "operacao", "criativa", "cs_cx",
+}
 
 # Todos os códigos de capacidade conhecidos pela aplicação.
 CAP_ADMIN = "admin"

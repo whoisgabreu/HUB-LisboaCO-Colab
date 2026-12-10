@@ -3025,7 +3025,7 @@ def health_score():
     email = session.get("email", "")
     squad = session.get("squad", "")
     cliente_filtro = (request.args.get("cliente") or "").strip()
-    pode_editar = permissions.pode_editar_tela("grupos")
+    pode_editar = permissions.pode_editar_tela("health_score")
 
     clientes = []
     resumo = health_score_svc.resumo_carteira([])

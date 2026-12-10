@@ -36,7 +36,9 @@ TELAS = [
     ("operacao", "Operação (Por Projeto)", "Entregas", 20, "nenhum"),
     ("criativa", "Criativa (Por Pessoa)", "Entregas", 21, "nenhum"),
     ("grupos", "Análise de Grupos", "Gestão & CS", 30, "nenhum"),
-    ("cs_cx", "CS & CX", "Gestão & CS", 31, "nenhum"),
+    ("health_score", "Health Score", "Gestão & CS", 31, "nenhum"),
+    ("steps", "Steps", "Gestão & CS", 32, "nenhum"),
+    ("cs_cx", "CS & CX", "Gestão & CS", 33, "nenhum"),
     ("nomenclaturas", "Padrão Nomenclaturas", "Ferramentas", 40, "ver"),
     ("prompts", "Prompts GT IA", "Ferramentas", 41, "ver"),
     ("usuarios", "Gerenciar Usuários", "Administração", 50, "nenhum"),
@@ -52,7 +54,8 @@ TELAS = [
 CAP_TELAS = {
     "gestao_ampla": {
         "metricas": "editar", "ranking": "editar", "projetos": "editar", "kanban": "editar",
-        "operacao": "editar", "criativa": "editar", "grupos": "editar", "tech": "editar",
+        "operacao": "editar", "criativa": "editar", "grupos": "editar",
+        "health_score": "editar", "steps": "editar", "tech": "editar",
         "mrr_historico": "editar", "remuneracao": "editar", "feed_config": "editar",
         "nomenclaturas": "ver", "prompts": "ver",
     },
@@ -72,7 +75,8 @@ CAP_TELAS = {
         "criativa": "editar", "projetos": "ver", "kanban": "ver",
     },
     "cs_cx": {
-        "cs_cx": "editar", "grupos": "editar", "projetos": "ver", "metricas": "ver", "ranking": "ver",
+        "cs_cx": "editar", "grupos": "editar", "health_score": "editar", "steps": "editar",
+        "projetos": "ver", "metricas": "ver", "ranking": "ver",
     },
     "tech": {
         "tech": "editar", "kanban": "editar", "projetos": "ver", "metricas": "ver", "ranking": "ver",
@@ -156,6 +160,25 @@ def _backfill(conn, tabela, coluna, catalogo):
     return inseridos
 
 
+def _herdar_grupos(conn):
+    """Copia o nível de 'grupos' para as novas telas (idempotente)."""
+    destino = ("health_score", "steps")
+    total = 0
+    for tabela, coluna in (
+        ("v2_cargo_telas", "cargo"),
+        ("v2_posicao_telas", "posicao"),
+        ("v2_usuario_telas", "investidor_id"),
+    ):
+        for tela in destino:
+            total += conn.execute(text(
+                f'INSERT INTO "{SCHEMA}"."{tabela}" ("{coluna}", tela, nivel) '
+                f'SELECT "{coluna}", :tela, nivel FROM "{SCHEMA}"."{tabela}" '
+                "WHERE tela = 'grupos' "
+                f'ON CONFLICT ("{coluna}", tela) DO NOTHING'
+            ), {"tela": tela}).rowcount
+    return total
+
+
 def migrate():
     with engine.begin() as conn:
         print("Criando tabelas de acesso por tela...")
@@ -165,6 +188,8 @@ def migrate():
         n1 = _backfill(conn, "v2_cargo_telas", "cargo", "v2_cargos")
         n2 = _backfill(conn, "v2_posicao_telas", "posicao", "v2_posicoes")
         print(f"Backfill: {n1} padrão(ões) de cargo, {n2} de posição.")
+        n3 = _herdar_grupos(conn)
+        print(f"Herança de 'grupos' para health_score/steps: {n3} vínculo(s).")
 
         total = conn.execute(text(f'SELECT count(*) FROM "{SCHEMA}".v2_telas')).scalar()
         print(f"Catálogo com {total} telas.")

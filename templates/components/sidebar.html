@@ -25,7 +25,10 @@
         {% set pode_projetos = acessos.get('projetos', 'ver') != 'nenhum' %}
         {% set pode_kanban = acessos.get('kanban', 'ver') != 'nenhum' %}
         {% set pode_tech = acessos.get('tech', 'ver') != 'nenhum' or ('tech' in caps) or is_gestao_ampla %}
-        {% set pode_grupos = (acessos.get('grupos') if 'grupos' in acessos else ('ver' if (is_gestao_ampla or is_gestao_squad) else 'nenhum')) != 'nenhum' %}
+        {% set _base_grupos = (acessos.get('grupos') if 'grupos' in acessos else ('ver' if (is_gestao_ampla or is_gestao_squad) else 'nenhum')) %}
+        {% set pode_grupos = _base_grupos != 'nenhum' %}
+        {% set pode_health_score = (acessos.get('health_score') if 'health_score' in acessos else _base_grupos) != 'nenhum' %}
+        {% set pode_steps = (acessos.get('steps') if 'steps' in acessos else _base_grupos) != 'nenhum' %}
         {% set pode_mrr = (acessos.get('mrr_historico') if 'mrr_historico' in acessos else ('editar' if is_gestao_ampla else 'nenhum')) != 'nenhum' %}
 
         <a href="/feed" class="nav-item">
@@ -97,8 +100,8 @@
             </div>
             <div class="nav-group-items">
                 {{ nav_link('/grupos', 'fas fa-comments', 'Grupos', pode_grupos) }}
-                {{ nav_link('/health-score', 'fas fa-heart-pulse', 'Health Score', pode_grupos) }}
-                {{ nav_link('/steps', 'fas fa-stairs', 'Steps', pode_grupos) }}
+                {{ nav_link('/health-score', 'fas fa-heart-pulse', 'Health Score', pode_health_score) }}
+                {{ nav_link('/steps', 'fas fa-stairs', 'Steps', pode_steps) }}
             </div>
         </div>
 
