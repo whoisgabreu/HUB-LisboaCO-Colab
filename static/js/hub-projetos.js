@@ -668,6 +668,24 @@ async function recarregarDados() {
 /* ==============================
 RECRIAR CARDS
 ============================== */
+var HS_BADGE_CLS = {
+    'Safe': 'safe', 'Stable': 'stable', 'Care': 'care', 'Alert': 'alert',
+    'Danger': 'danger', 'Sem notas': 'empty', 'Onboarding': 'onboarding', 'Inativo': 'inativo'
+};
+var HS_BADGE_ICON = {
+    'Safe': 'fa-shield-heart', 'Stable': 'fa-heart', 'Care': 'fa-hand-holding-heart',
+    'Alert': 'fa-triangle-exclamation', 'Danger': 'fa-heart-crack', 'Sem notas': 'fa-minus',
+    'Onboarding': 'fa-seedling', 'Inativo': 'fa-circle-minus'
+};
+
+function hsBadgeHtml(bandeira, score) {
+    var b = HS_BADGE_CLS[bandeira] ? bandeira : 'Sem notas';
+    var s = (score === null || score === undefined) ? '' : '<span class="hs-badge-score">' + score + '</span>';
+    return '<span class="hs-badge hs-badge-' + HS_BADGE_CLS[b] + '">' +
+        '<i class="fas ' + HS_BADGE_ICON[b] + '"></i>' +
+        '<span class="hs-badge-label">' + b + '</span>' + s + '</span>';
+}
+
 function atualizarCards(dados) {
     const tiposMap = {
         'ativos': 'ativo',
@@ -718,6 +736,19 @@ function atualizarCards(dados) {
                 : 'N/A';
             
             PROJETOS_CACHE[`${tipoProjeto}::${cliente.toLowerCase()}`] = projetos;
+
+            var hsMap = window.HEALTH_POR_CLIENTE || {};
+            var hsInfo = hsMap[cliente] || null;
+            var bandeira = tipoSlide === 'onboarding' ? 'Onboarding'
+                : tipoSlide === 'inativos' ? 'Inativo'
+                : (hsInfo && hsInfo.bandeira) ? hsInfo.bandeira : 'Sem notas';
+            var score = (tipoSlide === 'onboarding' || tipoSlide === 'inativos') ? null
+                : (hsInfo ? hsInfo.score : null);
+            var badge = hsBadgeHtml(bandeira, score);
+            var badgeNode = tipoSlide === 'inativos'
+                ? `<span class="project-health">${badge}</span>`
+                : `<a class="project-health-link" href="/health-score?cliente=${encodeURIComponent(cliente)}" onclick="event.stopPropagation();" title="Abrir Health Score deste cliente">${badge}</a>`;
+
             return `
                 <div class="project-card" 
                     data-cliente="${cliente.toLowerCase()}" data-cliente-nome="${cliente}"
@@ -728,7 +759,10 @@ function atualizarCards(dados) {
                         <div class="project-icon ${tipoSlide === 'inativos' ? 'inactive' : ''}">
                             <i class="fa-solid fa-building"></i>
                         </div>
-                        <span class="project-status status-${tipoProjeto}">${projetos.length} projeto(s)</span>
+                        <div class="project-header-side">
+                            <span class="project-status status-${tipoProjeto}">${projetos.length} projeto(s)</span>
+                            ${badgeNode}
+                        </div>
                     </div>
                     <h3 class="project-title">${cliente}</h3>
                     <p class="project-description">

@@ -75,11 +75,44 @@
 .variation-up { color: #1D9E75; }
 .variation-down { color: #E24B4A; }
 
+/* KPI em rosca */
+.mrr-kpi-donut-card { display: flex; align-items: center; gap: 0.85rem; }
+.mrr-kpi-ring { position: relative; width: 84px; height: 84px; flex: 0 0 auto; }
+.mrr-kpi-ring > canvas { position: absolute; inset: 0; }
+.mrr-kpi-center {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0 6px;
+    pointer-events: none;
+}
+.mrr-kpi-center-value {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+.mrr-kpi-center-value.up { color: #1D9E75; }
+.mrr-kpi-center-value.down { color: #E24B4A; }
+.mrr-kpi-meta { min-width: 0; }
+.mrr-kpi-meta .kpi-label { margin-bottom: 2px; }
+.mrr-kpi-meta .kpi-subtext { margin-top: 0; line-height: 1.25; }
+
 .chart-card { height: 340px; position: relative; display: flex; flex-direction: column; }
 /* O canvas ocupa só o espaço abaixo do título (antes ocupava a altura do card inteiro e era cortado) */
 .chart-box { position: relative; flex: 1 1 auto; min-height: 0; }
 .chart-box > canvas { position: absolute; inset: 0; }
 .chart-title { font-size: 14px; font-weight: 600; margin-bottom: 0.8rem; color: var(--text-main); flex: 0 0 auto; }
+
+.mrr-chart-full { height: 360px; margin-bottom: 1.5rem; }
+.mrr-chart-sub { margin: -0.35rem 0 0.8rem; font-size: 12px; color: var(--text-muted); flex: 0 0 auto; }
+.mrr-chart-empty {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-muted); font-size: 13px;
+}
 
 .mrr-empty {
     display: flex;
@@ -203,4 +236,101 @@ body.tema-claro .mrr-search { background: #f8fafc; }
 @media (max-width: 600px) {
     .mrr-grid-kpis { grid-template-columns: 1fr 1fr; }
     .mrr-search { width: 100%; }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Modo TV (tela cheia, sem chrome, tudo em uma tela)
+   ═══════════════════════════════════════════════════════════ */
+.mrr-tv-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: transparent;
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 0.45rem 0.8rem;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: 0.15s;
+}
+.mrr-tv-btn:hover { border-color: var(--accent-red); color: var(--accent-red); }
+
+.mrr-tv-bar { display: none; }
+
+body.mrr-tv { overflow: hidden; }
+body.mrr-tv .header,
+body.mrr-tv .sidebar,
+body.mrr-tv .sidebar-overlay,
+body.mrr-tv .mrr-page-header,
+body.mrr-tv .mrr-ltv-card { display: none !important; }
+
+body.mrr-tv .app-container { margin: 0 !important; padding: 0 !important; }
+body.mrr-tv .main-container {
+    height: 100vh;
+    max-width: none;
+    margin: 0;
+    padding: 10px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+}
+
+body.mrr-tv .mrr-tv-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex: 0 0 auto;
+    padding: 0 4px;
+}
+.mrr-tv-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.mrr-tv-title h2 { margin: 0; font-size: 1.35rem; }
+.mrr-tv-title p { margin: 0; font-size: 0.8rem; color: var(--text-muted); }
+.mrr-tv-meta { display: flex; align-items: center; gap: 1rem; color: var(--text-muted); font-size: 0.85rem; white-space: nowrap; }
+.mrr-tv-clock { font-size: 1.5rem; font-weight: 700; color: var(--text-main); font-variant-numeric: tabular-nums; }
+
+body.mrr-tv .mrr-card { padding: 0.75rem 0.9rem; }
+body.mrr-tv .mrr-grid { margin-bottom: 0; gap: 10px; }
+
+body.mrr-tv .mrr-grid-kpis {
+    flex: 0 0 auto;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+body.mrr-tv .mrr-grid-kpis .mrr-card { padding: 0.55rem 0.75rem; }
+body.mrr-tv .kpi-label { font-size: 10px; margin-bottom: 0.2rem; }
+body.mrr-tv .kpi-value { font-size: 1.45rem; }
+body.mrr-tv .kpi-variation { font-size: 11px; }
+body.mrr-tv .kpi-subtext { font-size: 10px; margin-top: 0.2rem; }
+body.mrr-tv .mrr-kpi-donut-card { gap: 0.7rem; }
+body.mrr-tv .mrr-kpi-ring { width: 108px; height: 108px; }
+body.mrr-tv .mrr-kpi-center-value { font-size: 1.05rem; }
+
+body.mrr-tv .mrr-grid-charts {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+body.mrr-tv .mrr-grid-charts .chart-card { height: auto; min-height: 0; }
+body.mrr-tv .chart-title { font-size: 13px; margin-bottom: 0.35rem; }
+body.mrr-tv .chart-box { min-height: 0; }
+
+body.mrr-tv .mrr-chart-full {
+    flex: 0 0 210px;
+    height: 210px;
+    min-height: 0;
+    margin-bottom: 0;
+}
+body.mrr-tv .mrr-chart-full .mrr-chart-sub { display: none; }
+
+/* Ajustes para telas menores: roscas um pouco menores e KPIs em 3 colunas */
+@media (max-width: 1500px) {
+    .mrr-grid-kpis { grid-template-columns: repeat(3, 1fr); }
+    body.mrr-tv .mrr-kpi-ring { width: 92px; height: 92px; }
+    body.mrr-tv .mrr-kpi-center-value { font-size: 0.9rem; }
 }

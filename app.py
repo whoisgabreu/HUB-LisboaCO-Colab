@@ -36,6 +36,7 @@ from services.automacao_service import AutomacaoService
 from services.ekyte_service import listar_tarefas_do_email, refresh_agora
 from services.agenda_service import listar_itens, resumo
 from services import projetos_contas_service as contas_service
+from services import health_score_service as health_score_svc
 from services.projetos_contexto_service import (
     salvar_versao_hub,
     ContextoConflitoError,
@@ -1284,6 +1285,7 @@ def _projeto_to_dict(projeto):
         "url_webhook_gchat": projeto.url_webhook_gchat,
         "ekyte_workspace": projeto.ekyte_workspace,
         "responsavel_projeto": projeto.responsavel_projeto,
+        "status": projeto.status,
         "extra": projeto.extra or {},
         "notas": projeto.notas or {},
         # Flag de contrato variável — lida do campo JSONB extra
@@ -1299,6 +1301,37 @@ def _agrupar_por_cliente(projetos_lista):
         cliente_nome = projeto.get("nome", "Cliente Desconhecido")
         clientes[cliente_nome].append(projeto)
     return dict(clientes)
+
+
+def _ciclo_vida_from_projetos(projetos_lista):
+    """Mapeia os status dos projetos do cliente para o ciclo de vida do Health Score."""
+    status = {str(p.get("status") or "").strip().lower() for p in projetos_lista if p.get("status")}
+    if "ativo" in status or "onetime" in status:
+        return "Ongoing"
+    if "onboarding" in status:
+        return "Onboarding"
+    if "inativo" in status:
+        return "Inativo"
+    return "Ongoing"
+
+
+def _projetos_visiveis_usuario(db, projs, email):
+    """Mesma regra de escopo do _buscar_projetos_db (gestão ampla ou squad/responsável)."""
+    if permissions.is_gestao_ampla():
+        return True
+    squad_ids = session.get("squad_ids", []) or []
+    ids = set(permissions.projeto_ids_das_squads(db, squad_ids))
+    return any((p.pipefy_id in ids) or (p.responsavel_projeto == email) for p in projs)
+
+
+def _moeda_para_brl(valor, moeda, usd_rate):
+    try:
+        valor = float(valor or 0)
+    except (TypeError, ValueError):
+        valor = 0.0
+    if str(moeda or "").strip().upper() == "USD":
+        return valor * float(usd_rate or 0)
+    return valor
 
 
 def _buscar_projetos_db(model_class, email_investidor, squad_usuario, status=None):
@@ -1959,6 +1992,15 @@ def format_date(date_str):
     return f'{day}/{month}/{year}'
 
 
+@app.template_filter('format_brl')
+def format_brl(valor):
+    try:
+        v = float(valor or 0)
+    except (TypeError, ValueError):
+        v = 0.0
+    return "R$ " + f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 @app.route("/hub-projetos", methods=["GET"])
 @check_session
 def hub_projetos():
@@ -1988,13 +2030,21 @@ def hub_projetos():
     inativos_data = _buscar_projetos_db(Projeto, email, squad, status='Inativo')
     inativos = _agrupar_por_cliente(inativos_data)
 
+    try:
+        with Session() as db:
+            health_por_cliente = health_score_svc.mapa_bandeiras(db)
+    except Exception as e:
+        print(f"Erro ao carregar Health Score (badge): {e}")
+        health_por_cliente = {}
+
     return render_template(
         "hub-projetos.html",
         clientes_ativos=ativos,
         clientes_onetime=onetime,
         clientes_onboarding=onboarding,
         clientes_inativos=inativos,
-        squads=squads
+        squads=squads,
+        health_por_cliente=health_por_cliente,
     )
 
 
@@ -2966,8 +3016,225 @@ def vendas():
 @app.route("/health-score", methods=["GET"])
 @check_session
 def health_score():
-    """Gestão & CS · Health Score (em construção)."""
-    return render_template("health_score.html")
+    """Gestão & CS · Health Score da carteira."""
+    from datetime import date, timedelta
+    from services.currency import CurrencyService
+
+    hoje = date.today()
+
+    email = session.get("email", "")
+    squad = session.get("squad", "")
+    cliente_filtro = (request.args.get("cliente") or "").strip()
+    pode_editar = permissions.pode_editar_tela("grupos")
+
+    clientes = []
+    resumo = health_score_svc.resumo_carteira([])
+    cfg = health_score_svc.config_publica()
+
+    def _parse_date_arg(valor, default):
+        try:
+            return dt.strptime(valor, "%Y-%m-%d").date() if valor else default
+        except (TypeError, ValueError):
+            return default
+
+    inicio = _parse_date_arg(
+        (request.args.get("inicio") or "").strip(), hoje - timedelta(weeks=11)
+    )
+    fim = _parse_date_arg((request.args.get("fim") or "").strip(), hoje)
+    if inicio > fim:
+        inicio, fim = fim, inicio
+
+    evolucao = {
+        "bandas": health_score_svc.EVOLUCAO_BANDAS,
+        "buckets": [],
+        "score_medio_geral": None,
+        "inicio": inicio.isoformat(),
+        "fim": fim.isoformat(),
+    }
+
+    try:
+        with Session() as db:
+            projetos_data = _buscar_projetos_db(Projeto, email, squad)
+            grupos = _agrupar_por_cliente(projetos_data)
+            try:
+                usd_rate = float(CurrencyService.get_usd_to_brl_rate())
+            except Exception:
+                usd_rate = 5.7
+            try:
+                ultimas, do_mes = health_score_svc.carregar_periodo(db, inicio, fim)
+            except Exception as e:
+                print(f"Health Score: avaliações indisponíveis (migration pendente?): {e}")
+                db.rollback()
+                ultimas, do_mes = {}, {}
+
+            try:
+                evolucao = health_score_svc.serie_evolucao(db, inicio, fim)
+            except Exception as e:
+                print(f"Health Score: evolução indisponível: {e}")
+                db.rollback()
+
+            for nome, projs in grupos.items():
+                ciclo = _ciclo_vida_from_projetos(projs)
+                if ciclo == "Inativo":
+                    # Inativos ficam fora da carteira do Health Score.
+                    continue
+                anchor = min(projs, key=lambda p: (p.get("id") or 0))
+                fee_total = sum(
+                    _moeda_para_brl(p.get("fee"), p.get("moeda"), usd_rate) for p in projs
+                )
+                aval = ultimas.get(nome)
+                no_mes = do_mes.get(nome, [])
+
+                if ciclo != "Ongoing":
+                    bandeira = ciclo
+                    score = aval.score if aval is not None else None
+                    motivo = ""
+                elif aval is not None:
+                    bandeira = aval.bandeira or "Sem notas"
+                    score = aval.score
+                    motivo = aval.motivo_teto or ""
+                else:
+                    bandeira = "Sem notas"
+                    score = None
+                    motivo = ""
+
+                inputs = {}
+                data_aval = None
+                nota_resultado = None
+                nota_nps = None
+                if aval is not None:
+                    inputs = {
+                        "roi": float(aval.roi) if aval.roi is not None else None,
+                        "roi_fonte": aval.roi_fonte or "",
+                        "nota_entregas_v4": aval.nota_entregas_v4,
+                        "nota_entregas_cliente": aval.nota_entregas_cliente,
+                        "nota_relacionamento": aval.nota_relacionamento,
+                        "nps": aval.nps,
+                        "resultado_informado": (
+                            float(aval.resultado_informado)
+                            if aval.resultado_informado is not None
+                            else None
+                        ),
+                    }
+                    data_aval = aval.data_avaliacao.isoformat() if aval.data_avaliacao else None
+                    nota_resultado = aval.nota_resultado
+                    nota_nps = aval.nota_nps
+
+                clientes.append({
+                    "nome": nome,
+                    "ciclo": ciclo,
+                    "squad": projs[0].get("squad_atribuida") or "",
+                    "gestor": anchor.get("responsavel_projeto") or "",
+                    "fee_brl": round(fee_total, 2),
+                    "qtd_projetos": len(projs),
+                    "projeto_pipefy_id": anchor.get("id"),
+                    "bandeira": bandeira,
+                    "score": score,
+                    "motivo_teto": motivo,
+                    "data_avaliacao": data_aval,
+                    "avaliacoes_no_periodo": len(no_mes),
+                    "inputs": inputs,
+                    "nota_resultado": nota_resultado,
+                    "nota_nps": nota_nps,
+                })
+
+            clientes.sort(key=lambda c: (
+                health_score_svc.ORDEM_BANDEIRA.index(c["bandeira"])
+                if c["bandeira"] in health_score_svc.ORDEM_BANDEIRA
+                else 99,
+                c["nome"].lower(),
+            ))
+            resumo = health_score_svc.resumo_carteira(clientes)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print(f"Erro ao carregar Health Score: {e}")
+
+    return render_template(
+        "health_score.html",
+        clientes=clientes,
+        resumo=resumo,
+        inicio=inicio.isoformat(),
+        fim=fim.isoformat(),
+        pode_editar=pode_editar,
+        cliente_filtro=cliente_filtro,
+        hs_cfg=cfg,
+        evolucao=evolucao,
+    )
+
+
+@app.route("/health-score/salvar", methods=["POST"])
+@check_session
+def health_score_salvar():
+    """Cria/atualiza uma avaliação de Health Score (uma por cliente/data)."""
+    from datetime import date
+
+    data = request.get_json(silent=True) or request.form.to_dict()
+    cliente_nome = (data.get("cliente_nome") or "").strip()
+    if not cliente_nome:
+        return jsonify({"error": "Cliente não informado."}), 400
+
+    data_avaliacao = (str(data.get("data_avaliacao") or "").strip() or date.today().isoformat())
+    inputs = {
+        "roi": data.get("roi"),
+        "roi_fonte": data.get("roi_fonte"),
+        "nota_entregas_v4": data.get("nota_entregas_v4"),
+        "nota_entregas_cliente": data.get("nota_entregas_cliente"),
+        "nota_relacionamento": data.get("nota_relacionamento"),
+        "nps": data.get("nps"),
+        "resultado_informado": data.get("resultado_informado"),
+    }
+    usuario = session.get("email")
+
+    try:
+        with Session() as db:
+            projs = db.query(Projeto).filter(Projeto.nome == cliente_nome).all()
+            if not projs:
+                return jsonify({"error": "Cliente não encontrado."}), 404
+            if not _projetos_visiveis_usuario(db, projs, usuario):
+                return jsonify({"error": "Sem permissão para este cliente."}), 403
+            ciclo = _ciclo_vida_from_projetos([{"status": p.status} for p in projs])
+            anchor_id = min(
+                (p.pipefy_id for p in projs if p.pipefy_id is not None), default=None
+            )
+            aval, calc, acao = health_score_svc.salvar_avaliacao(
+                db,
+                cliente_nome=cliente_nome,
+                projeto_pipefy_id=anchor_id,
+                data_avaliacao=data_avaliacao,
+                ciclo_vida=ciclo,
+                inputs=inputs,
+                usuario=usuario,
+            )
+            db.commit()
+            return jsonify({
+                "status": "success",
+                "acao": acao,
+                "avaliacao": health_score_svc.model_to_dict(aval),
+                "calc": calc,
+            })
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"error": f"Falha ao salvar: {e}"}), 500
+
+
+@app.route("/health-score/historico/<path:cliente_nome>", methods=["GET"])
+@check_session
+def health_score_historico(cliente_nome):
+    try:
+        with Session() as db:
+            projs = db.query(Projeto).filter(Projeto.nome == cliente_nome).all()
+            if projs and not _projetos_visiveis_usuario(db, projs, session.get("email")):
+                return jsonify({"error": "Sem permissão para este cliente."}), 403
+            itens = health_score_svc.listar_historico(db, cliente_nome)
+        return jsonify({"cliente_nome": cliente_nome, "historico": itens})
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"error": f"Falha ao carregar histórico: {e}"}), 500
 
 
 @app.route("/steps", methods=["GET"])
@@ -6443,6 +6710,13 @@ def api_ranking():
 @check_session
 def hub_metricas():
     """Dashboard histórico de MRR, churn, clientes e LTV (por projeto/mês)."""
+    from datetime import date, timedelta
+
+    evolucao = {
+        "bandas": health_score_svc.EVOLUCAO_BANDAS,
+        "buckets": [],
+        "score_medio_geral": None,
+    }
     try:
         from services.mrr_historico_service import MrrHistoricoService
         with Session() as db:
@@ -6465,15 +6739,29 @@ def hub_metricas():
             serie = svc.serie_mensal()
             ranking = svc.ltv_clientes(limite=200)
             ranking_ativos = svc.ltv_clientes(limite=2000, somente_ativos=True)
+
+        try:
+            hoje = date.today()
+            with Session() as db_hs:
+                evolucao = health_score_svc.serie_evolucao(
+                    db_hs, hoje - timedelta(weeks=11), hoje
+                )
+        except Exception as e:
+            print(f"Hub Métricas: evolução do Health Score indisponível: {e}")
+
         return render_template(
             "dashboard_mrr.html",
             resumo=resumo, serie=serie, ranking=ranking, ranking_ativos=ranking_ativos,
+            evolucao=evolucao,
         )
     except Exception as e:
         import traceback
         print(f"Erro no dashboard de MRR: {e}")
         traceback.print_exc()
-        return render_template("dashboard_mrr.html", resumo={}, serie=[], ranking=[], ranking_ativos=[])
+        return render_template(
+            "dashboard_mrr.html", resumo={}, serie=[], ranking=[], ranking_ativos=[],
+            evolucao=evolucao,
+        )
 
 
 @app.route("/admin/mrr-historico")

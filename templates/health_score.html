@@ -8,7 +8,17 @@
     <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
     <link rel="stylesheet" href="/static/style/styles.css">
+    <link rel="stylesheet" href="/static/style/health-score.css">
     <link rel="stylesheet" href="/static/style/tema-claro.css">
+    <script>
+        window.HEALTH_SCORE_CFG = {{ hs_cfg | tojson }};
+        window.HEALTH_SCORE_DATA = {{ clientes | tojson }};
+        window.HEALTH_SCORE_META = {
+            pode_editar: {{ 'true' if pode_editar else 'false' }},
+            mes: {{ mes }},
+            ano: {{ ano }}
+        };
+    </script>
     {% include "components/icon_title.html" %}
 </head>
 
@@ -22,18 +32,341 @@
         <div class="sidebar-overlay"></div>
 
         <main class="main-container">
-            <section class="welcome-section">
-                <h2>Health Score</h2>
-                <p>Saúde da carteira de clientes.</p>
-            </section>
-            <div class="empty-state">
-                <i class="fas fa-heart-pulse"></i>
-                <p>Em construção.</p>
+            <div class="hs-page">
+
+                <div class="hs-hero">
+                    <div>
+                        <h2>Health Score</h2>
+                        <p>Saúde da carteira de clientes · 5 bandeiras (Safe · Stable · Care · Alert · Danger)</p>
+                    </div>
+                    <form class="hs-range" method="get" action="/health-score">
+                        <i class="fas fa-calendar"></i>
+                        {% if cliente_filtro %}<input type="hidden" name="cliente" value="{{ cliente_filtro }}">{% endif %}
+                        <label>De <input type="date" name="inicio" value="{{ inicio }}"></label>
+                        <label>Até <input type="date" name="fim" value="{{ fim }}"></label>
+                        <button type="submit" class="hs-btn hs-btn-primary"><i class="fas fa-filter"></i> Aplicar</button>
+                    </form>
+                </div>
+
+                <div class="hs-hero-metrics">
+                    <div class="hs-risk-card hs-risk-danger" id="hsRiskDanger" data-risk-band="Danger"
+                         role="button" tabindex="0" aria-pressed="false"
+                         title="Receita em risco das contas em Danger — clique para filtrar">
+                        <div class="hs-risk-top">
+                            <span class="hs-risk-label">Danger</span>
+                            <i class="fas fa-triangle-exclamation"></i>
+                        </div>
+                        <div class="hs-risk-value" title="{{ resumo.receita_danger | format_brl }}">{{ resumo.receita_danger | format_brl }}</div>
+                        <div class="hs-risk-sub">
+                            Receita em risco · {{ '%.1f'|format(resumo.pct_danger)|replace('.', ',') }}% dos avaliados
+                            · {{ resumo.clientes_danger }} cliente{{ 's' if resumo.clientes_danger != 1 else '' }}
+                        </div>
+                        <span class="hs-risk-hint"><i class="fas fa-filter"></i> Clique para filtrar</span>
+                    </div>
+
+                    <div class="hs-risk-card hs-risk-alert" id="hsRiskAlert" data-risk-band="Alert"
+                         role="button" tabindex="0" aria-pressed="false"
+                         title="Receita em risco das contas em Alert — clique para filtrar">
+                        <div class="hs-risk-top">
+                            <span class="hs-risk-label">Alert</span>
+                            <i class="fas fa-circle-exclamation"></i>
+                        </div>
+                        <div class="hs-risk-value" title="{{ resumo.receita_alert | format_brl }}">{{ resumo.receita_alert | format_brl }}</div>
+                        <div class="hs-risk-sub">
+                            Receita em risco · {{ '%.1f'|format(resumo.pct_alert)|replace('.', ',') }}% dos avaliados
+                            · {{ resumo.clientes_alert }} cliente{{ 's' if resumo.clientes_alert != 1 else '' }}
+                        </div>
+                        <span class="hs-risk-hint"><i class="fas fa-filter"></i> Clique para filtrar</span>
+                    </div>
+
+                    <div class="hs-composition">
+                        <div class="hs-comp-head">
+                            <span>Composição da carteira <small>(por clientes)</small></span>
+                            <span class="hs-comp-total">{{ resumo.total }} cliente{{ 's' if resumo.total != 1 else '' }}</span>
+                        </div>
+                        <div class="hs-comp-bar">
+                            {% for d in resumo.distribuicao %}
+                            <span class="hs-comp-seg seg-{{ d.bandeira|lower|replace(' ', '-') }}"
+                                  style="flex-grow: {{ d.qtd }};"
+                                  title="{{ d.bandeira }}: {{ d.qtd }} cliente(s) · {{ '%.1f'|format(d.pct)|replace('.', ',') }}%"></span>
+                            {% endfor %}
+                        </div>
+                        <div class="hs-comp-legend">
+                            {% for d in resumo.distribuicao %}
+                            <span class="hs-comp-item">
+                                <span class="hs-comp-dot seg-{{ d.bandeira|lower|replace(' ', '-') }}"></span>
+                                <b>{{ d.bandeira }}</b>
+                                <span class="hs-comp-n">{{ '%.1f'|format(d.pct)|replace('.', ',') }}% · {{ d.qtd }}</span>
+                            </span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="hs-meta-line">
+                    <span>Total: <b>{{ resumo.total }}</b></span>
+                    <span>Avaliados: <b>{{ resumo.avaliados }}</b></span>
+                    <span>Sem notas: <b>{{ resumo.contagem.get('Sem notas', 0) }}</b></span>
+                    <span>Onboarding: <b>{{ resumo.contagem.get('Onboarding', 0) }}</b></span>
+                </div>
+
+                <details class="hs-card hs-evolution" id="hsEvolutionDetails">
+                    <summary class="hs-evolution-head">
+                        <div>
+                            <div class="hs-evolution-title">Evolução do Health Score</div>
+                            <p class="hs-evolution-sub">Média do score da carteira e distribuição de flags por semana preenchida · {{ inicio[8:10] }}/{{ inicio[5:7] }}/{{ inicio[0:4] }} a {{ fim[8:10] }}/{{ fim[5:7] }}/{{ fim[0:4] }}.</p>
+                        </div>
+                        <i class="fas fa-chevron-down hs-chevron" aria-hidden="true"></i>
+                    </summary>
+                    <div class="hs-evolution-chart">
+                        <canvas id="hsEvolutionChart"></canvas>
+                        <div class="hs-empty" id="hsEvolutionEmpty" style="display:none;">
+                            <i class="fas fa-chart-column"></i> Sem avaliações no intervalo selecionado.
+                        </div>
+                    </div>
+                </details>
+
+                {% set squads_hs = clientes | map(attribute='squad') | reject('equalto', '') | unique | sort %}
+                <div class="hs-filters">
+                    <input type="search" id="hsSearch" placeholder="Buscar cliente, gestor ou squad…" autocomplete="off" value="{{ cliente_filtro }}">
+                    <select id="hsFiltroBandeira">
+                        <option value="">Todas as bandeiras</option>
+                        {% for b in ['Safe', 'Stable', 'Care', 'Alert', 'Danger', 'Sem notas', 'Onboarding', 'Inativo'] %}
+                        <option value="{{ b }}">{{ b }}</option>
+                        {% endfor %}
+                    </select>
+                    <select id="hsFiltroCiclo">
+                        <option value="">Todos os ciclos</option>
+                        <option value="Ongoing">Ongoing</option>
+                        <option value="Onboarding">Onboarding</option>
+                    </select>
+                    <select id="hsFiltroSquad">
+                        <option value="">Todos os squads</option>
+                        {% for s in squads_hs %}
+                        <option value="{{ s }}">{{ s }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="hs-spacer"></div>
+                    <span class="hs-meta-line"><i class="fas fa-circle-info"></i>&nbsp;Score = média ponderada dos pilares (1–5) normalizada para 0–100.</span>
+                </div>
+
+                <div class="hs-card">
+                    <div class="hs-table-wrap">
+                        <table class="hs-table" id="hsTable">
+                            <thead>
+                                <tr>
+                                    <th>Cliente</th>
+                                    <th>Ciclo</th>
+                                    <th>Fee (R$)</th>
+                                    <th>Pilares</th>
+                                    <th>Score</th>
+                                    <th>Bandeira</th>
+                                    <th>Motivo do teto</th>
+                                    <th>Avaliado em</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for linha in clientes %}
+                                {% set inp = linha.inputs or {} %}
+                                {% set n_res = linha.nota_resultado %}
+                                {% set n_v4 = inp.get('nota_entregas_v4') %}
+                                {% set n_cli = inp.get('nota_entregas_cliente') %}
+                                {% set n_rel = inp.get('nota_relacionamento') %}
+                                {% set n_nps = linha.nota_nps %}
+                                <tr class="{% if linha.bandeira == 'Danger' %}hs-row-danger{% elif linha.bandeira == 'Alert' %}hs-row-alert{% endif %}"
+                                    data-nome="{{ linha.nome }}"
+                                    data-band="{{ linha.bandeira }}"
+                                    data-ciclo="{{ linha.ciclo }}"
+                                    data-squad="{{ linha.squad }}"
+                                    data-search="{{ (linha.nome ~ ' ' ~ linha.gestor ~ ' ' ~ linha.squad)|lower }}">
+                                    <td>
+                                        <span class="hs-cliente-nome">{{ linha.nome }}</span>
+                                        <span class="hs-cliente-sub">
+                                            {{ linha.gestor or 'Sem gestor' }}{% if linha.squad %} · {{ linha.squad }}{% endif %}
+                                            {% if linha.qtd_projetos > 1 %} · {{ linha.qtd_projetos }} projetos{% endif %}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% if linha.ciclo == 'Ongoing' %}
+                                        <span class="hs-badge hs-badge-stable"><i class="fas fa-circle-play"></i> Ongoing</span>
+                                        {% elif linha.ciclo == 'Onboarding' %}
+                                        <span class="hs-badge hs-badge-onboarding"><i class="fas fa-seedling"></i> Onboarding</span>
+                                        {% else %}
+                                        <span class="hs-badge hs-badge-inativo"><i class="fas fa-circle-minus"></i> Inativo</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if linha.fee_brl and linha.fee_brl > 0 %}
+                                        R$ {{ "{:,.0f}".format(linha.fee_brl).replace(',', '.') }}
+                                        {% else %}—{% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="hs-pillars">
+                                            {% for n, lab in [(n_res, 'Resultado (ROI)'), (n_v4, 'Entregas V4'), (n_cli, 'Entregas Cliente'), (n_rel, 'Relacionamento'), (n_nps, 'NPS')] %}
+                                            <span class="hs-pillar {% if n %}n{{ n }}{% endif %}" title="{{ lab }}: {{ n if n else 'sem nota' }}">{{ n if n else '–' }}</span>
+                                            {% endfor %}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if linha.score is not none %}
+                                        <span class="hs-score">{{ linha.score }}<small>/100</small></span>
+                                        {% else %}
+                                        <span class="hs-score" style="color: var(--text-muted);">—</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% set bandeira = linha.bandeira %}
+                                        {% set score = linha.score %}
+                                        {% include "components/health_badge.html" %}
+                                    </td>
+                                    <td>
+                                        <span class="hs-motivo" title="{{ linha.motivo_teto }}">{{ linha.motivo_teto or '—' }}</span>
+                                    </td>
+                                    <td>
+                                        {% if linha.data_avaliacao %}
+                                        <span class="hs-cliente-sub" style="margin:0;">{{ linha.data_avaliacao }}</span>
+                                        {% if linha.avaliacoes_no_periodo %}<span class="hs-cliente-sub">{{ linha.avaliacoes_no_periodo }} no período</span>{% endif %}
+                                        {% else %}
+                                        <span class="hs-cliente-sub" style="margin:0;">Sem avaliação</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="hs-actions">
+                                            {% if pode_editar %}
+                                            <button type="button" class="hs-btn" data-hs-edit="{{ linha.nome }}" title="Editar avaliação">
+                                                <i class="fas fa-pen"></i>
+                                            </button>
+                                            {% endif %}
+                                            <button type="button" class="hs-btn" data-hs-history="{{ linha.nome }}" title="Ver histórico">
+                                                <i class="fas fa-clock-rotate-left"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if not clientes %}
+                    <div class="hs-empty">
+                        <i class="fas fa-heart-pulse"></i>
+                        Nenhum cliente encontrado para o período.
+                    </div>
+                    {% endif %}
+                    <div class="hs-empty" id="hsNoResults" style="display:none;">
+                        <i class="fas fa-filter-circle-xmark"></i>
+                        Nenhum resultado para os filtros selecionados.
+                    </div>
+                </div>
+
             </div>
         </main>
     </div>
 
+    <!-- Modal de edição -->
+    <div class="hs-modal" id="hsEditModal">
+        <div class="hs-modal-box">
+            <div class="hs-modal-head">
+                <h3>Avaliar · <span id="hsEditTitle"></span></h3>
+                <button type="button" class="hs-close" data-hs-close="edit"><i class="fas fa-xmark"></i></button>
+            </div>
+            <div class="hs-modal-body">
+                <div class="hs-form-grid">
+                    <div class="hs-field">
+                        <label for="hsData">Data da avaliação</label>
+                        <input type="date" id="hsData">
+                        <div class="hs-hint">Cada semana pode ter uma nova avaliação.</div>
+                    </div>
+                    <div class="hs-field">
+                        <label for="hsRoiFonte">Fonte do ROI</label>
+                        <select id="hsRoiFonte">
+                            <option value="">Sem ROI / sem fonte</option>
+                            <option value="CRM">CRM</option>
+                            <option value="E-commerce">E-commerce</option>
+                            <option value="Planilha do cliente">Planilha do cliente</option>
+                            <option value="Relatório do cliente">Relatório do cliente</option>
+                            <option value="Outro">Outro</option>
+                        </select>
+                    </div>
+                    <div class="hs-field">
+                        <label for="hsRoi">ROI medido (x)</label>
+                        <input type="number" id="hsRoi" step="0.001" min="-100" placeholder="ex.: 1.8">
+                        <div class="hs-hint">Sem fonte, o ROI não entra no score.</div>
+                    </div>
+                    <div class="hs-field">
+                        <label for="hsResultado">Resultado informado (fora do score)</label>
+                        <input type="number" id="hsResultado" step="0.001" placeholder="opcional">
+                    </div>
+                    <div class="hs-field">
+                        <label for="hsV4">Entregas V4 (1–5)</label>
+                        <select id="hsV4">
+                            <option value="">Sem nota</option>
+                            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+                        </select>
+                    </div>
+                    <div class="hs-field">
+                        <label for="hsCliente">Entregas Cliente (1–5)</label>
+                        <select id="hsCliente">
+                            <option value="">Sem nota</option>
+                            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+                        </select>
+                    </div>
+                    <div class="hs-field">
+                        <label for="hsRelac">Relacionamento (1–5)</label>
+                        <select id="hsRelac">
+                            <option value="">Sem nota</option>
+                            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+                        </select>
+                    </div>
+                    <div class="hs-field">
+                        <label for="hsNps">NPS (0–10)</label>
+                        <input type="number" id="hsNps" min="0" max="10" step="1" placeholder="0 a 10">
+                    </div>
+                </div>
+
+                <div class="hs-preview" id="hsPreview"></div>
+                <div class="hs-alert" id="hsError"></div>
+            </div>
+            <div class="hs-modal-foot">
+                <button type="button" class="hs-btn" data-hs-close="edit">Cancelar</button>
+                <button type="button" class="hs-btn hs-btn-primary" id="hsSalvarBtn">
+                    <i class="fas fa-floppy-disk"></i> Salvar avaliação
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Drawer de histórico -->
+    <div class="hs-drawer-backdrop" id="hsHistoryBackdrop"></div>
+    <aside class="hs-drawer" id="hsHistoryDrawer" aria-hidden="true" role="dialog" aria-label="Histórico de Health Score">
+        <header class="hs-drawer-head">
+            <div>
+                <h3 id="hsHistoryTitle">Histórico</h3>
+                <span class="hs-drawer-sub" id="hsHistorySub"></span>
+            </div>
+            <button type="button" class="hs-drawer-close" data-hs-close="history" title="Fechar">
+                <i class="fas fa-xmark"></i>
+            </button>
+        </header>
+        <section class="hs-drawer-summary" id="hsHistorySummary"></section>
+        <div class="hs-drawer-chart" id="hsHistoryChartWrap">
+            <canvas id="hsHistoryChart"></canvas>
+            <div class="hs-empty" id="hsHistoryChartEmpty" style="display:none;">
+                <i class="fas fa-chart-line"></i>Sem scores para exibir no gráfico.
+            </div>
+        </div>
+        <div class="hs-drawer-body" id="hsHistoryBody"></div>
+    </aside>
+
     <script src="/static/js/app.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+    <script>
+        window.HS_EVOLUCAO = {{ evolucao | tojson }};
+        window.HS_EVOLUCAO_TARGET = "hsEvolutionChart";
+    </script>
+    <script src="/static/js/health-evolution.js"></script>
+    <script src="/static/js/health-score.js"></script>
     {% include "components/modal-configuracoes.html" %}
     <script src="/static/js/tema.js"></script>
 </body>
