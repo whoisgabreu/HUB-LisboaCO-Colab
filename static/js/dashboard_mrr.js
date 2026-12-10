@@ -8,8 +8,15 @@
     const DATA = window.MRR_DATA || { resumo: {}, serie: [], ranking: [] };
     const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
     const brlCompact = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", compactDisplay: "short", maximumFractionDigits: 1 });
+    const brlK = (v) => {
+        const n = Number(v) || 0;
+        if (Math.abs(n) >= 1e6) return "R$ " + (n / 1e6).toFixed(1).replace(".", ",") + "M";
+        if (Math.abs(n) >= 1e3) return "R$ " + (n / 1e3).toFixed(1).replace(".", ",") + "k";
+        return "R$ " + n.toFixed(0);
+    };
     const num = new Intl.NumberFormat("pt-BR");
     const pct = (v) => `${((v || 0) * 100).toFixed(2)}%`;
+    const pctBR = (v) => `${((v || 0) * 100).toFixed(1).replace(".", ",")}%`;
     const trunc = (s, n) => {
         const t = String(s == null ? "" : s);
         return t.length > n ? t.slice(0, n) + "…" : t;
@@ -31,30 +38,141 @@
 
     function renderKpis() {
         const r = DATA.resumo || {};
-        if (el("kpiMrr")) el("kpiMrr").textContent = brl.format(r.mrr_atual || 0);
-        if (el("kpiMrrRef")) el("kpiMrrRef").textContent = r.ultimo ? `Referência: ${r.ultimo}` : "";
+        const serie = DATA.serie || [];
+        const ultima = serie.length ? serie[serie.length - 1] : {};
+        const mrrAnterior = (ultima.mrr_anterior !== null && ultima.mrr_anterior !== undefined)
+            ? ultima.mrr_anterior
+            : ((r.mrr_atual || 0) - (r.delta_mrr || 0));
 
-        const delta = el("kpiDelta");
-        const deltaPct = el("kpiDeltaPct");
-        if (delta) {
-            if (r.delta_mrr === null || r.delta_mrr === undefined) {
-                delta.textContent = "—";
-            } else {
-                const up = r.delta_mrr >= 0;
-                delta.textContent = `${up ? "+" : ""}${brl.format(r.delta_mrr)}`;
-                delta.className = "kpi-value";
-                if (deltaPct) {
-                    deltaPct.textContent = up ? "▲" : "▼";
-                    deltaPct.className = "kpi-variation " + (up ? "variation-up" : "variation-down");
-                }
-            }
+        if (el("kpiMrr")) el("kpiMrr").textContent = brlK(r.mrr_atual || 0);
+        if (el("kpiMrrRef")) el("kpiMrrRef").textContent = r.ultimo ? `Ref. ${r.ultimo}` : "";
+
+        const varPct = mrrAnterior ? (r.delta_mrr || 0) / mrrAnterior : null;
+        if (el("kpiDelta")) {
+            el("kpiDelta").textContent = varPct === null ? "—"
+                : `${varPct >= 0 ? "+" : ""}${(varPct * 100).toFixed(1).replace(".", ",")}%`;
+            el("kpiDelta").className = "mrr-kpi-center-value " + (varPct >= 0 ? "up" : "down");
+        }
+        if (el("kpiDeltaSub")) {
+            const dv = r.delta_mrr;
+            el("kpiDeltaSub").textContent = (dv === null || dv === undefined)
+                ? "vs mês anterior"
+                : `${dv >= 0 ? "+" : ""}${brl.format(dv)} vs mês anterior`;
         }
 
-        if (el("kpiChurn")) el("kpiChurn").textContent = brl.format(r.churn_valor || 0);
-        if (el("kpiChurnSub")) el("kpiChurnSub").textContent = `${num.format(r.churn_qtd || 0)} cliente(s)`;
-        if (el("kpiChurnPct")) el("kpiChurnPct").textContent = pct(r.churn_pct || 0);
+        if (el("kpiChurn")) el("kpiChurn").textContent = brlK(r.churn_valor || 0);
+        if (el("kpiChurnSub")) {
+            el("kpiChurnSub").textContent =
+                `${pctBR(r.churn_pct || 0)} do MRR anterior · ${num.format(r.churn_qtd || 0)} cliente(s)`;
+        }
+        if (el("kpiChurnPct")) el("kpiChurnPct").textContent = pctBR(r.churn_pct || 0);
+        if (el("kpiChurnRetencao")) el("kpiChurnRetencao").textContent = `Retenção ${pctBR(1 - (r.churn_pct || 0))}`;
         if (el("kpiClientes")) el("kpiClientes").textContent = num.format(r.clientes || 0);
-        if (el("kpiLtvMedio")) el("kpiLtvMedio").textContent = brl.format(r.ltv_medio || 0);
+        if (el("kpiClientesSub")) el("kpiClientesSub").textContent = `${num.format(r.churn_qtd || 0)} churns no mês`;
+        if (el("kpiLtvMedio")) el("kpiLtvMedio").textContent = brlK(r.ltv_medio || 0);
+        if (el("kpiLtvSub")) el("kpiLtvSub").textContent = `${num.format((DATA.ranking_ativos || []).length)} clientes ativos`;
+
+        renderKpiDonuts(r, mrrAnterior);
+    }
+
+    function donutPayload(labels, data, colors, emptyLabel) {
+        const total = data.reduce((a, b) => a + (Number(b) || 0), 0);
+        if (total > 0) return { labels, data, colors };
+        return { labels: [emptyLabel || "Sem dados"], data: [1], colors: ["rgba(148,163,184,0.25)"] };
+    }
+
+    function kpiDonut(key, canvasId, payload, fmt) {
+        if (typeof Chart === "undefined") return;
+        const canvas = el(canvasId);
+        if (!canvas) return;
+        destroy(key);
+        charts[key] = new Chart(canvas, {
+            type: "doughnut",
+            data: {
+                labels: payload.labels,
+                datasets: [{
+                    data: payload.data,
+                    backgroundColor: payload.colors,
+                    borderWidth: 0,
+                    hoverOffset: 4,
+                }],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "72%",
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${fmt(ctx.parsed)}` } },
+                },
+                animation: { duration: 350 },
+            },
+        });
+    }
+
+    function renderKpiDonuts(r, mrrAnterior) {
+        if (typeof Chart === "undefined") return;
+        Chart.defaults.font.family = Chart.defaults.font.family || "Poppins";
+
+        // 1) MRR por squad (top 5 + Outros)
+        const squads = {};
+        (DATA.ranking_ativos || []).forEach((c) => {
+            const s = (c.squad_atribuida || "Sem squad").trim() || "Sem squad";
+            squads[s] = (squads[s] || 0) + (Number(c.mrr_atual) || 0);
+        });
+        const entries = Object.entries(squads).sort((a, b) => b[1] - a[1]);
+        const palette = ["#378ADD", "#1D9E75", "#EF9F27", "#8B5CF6", "#F97316", "#94A3B8"];
+        const labels = entries.slice(0, 5).map((e) => e[0]);
+        const data = entries.slice(0, 5).map((e) => e[1]);
+        const outros = entries.slice(5).reduce((a, e) => a + e[1], 0);
+        if (outros > 0) { labels.push("Outros"); data.push(outros); }
+        kpiDonut("kpiMrr", "kpiDonutMrr",
+            donutPayload(labels, data, palette.slice(0, Math.max(labels.length, 1)), "Sem MRR"),
+            (v) => brlCompact.format(v || 0));
+
+        // 2) Variação (arco; escala 0-50%)
+        const varPct = mrrAnterior ? (r.delta_mrr || 0) / mrrAnterior : 0;
+        const frac = Math.min(Math.abs(varPct) / 0.5, 1) * 100;
+        const varColor = varPct >= 0 ? "#1D9E75" : "#E24B4A";
+        kpiDonut("kpiDelta", "kpiDonutDelta",
+            { labels: ["Variação", "Restante"], data: [frac, Math.max(0, 100 - frac)], colors: [varColor, "rgba(148,163,184,0.18)"] },
+            (v) => `${Number(v || 0).toFixed(0)}%`);
+
+        // 3) Churn R$ (retido × churn)
+        const churn = Number(r.churn_valor) || 0;
+        const retido = Math.max((Number(mrrAnterior) || 0) - churn, 0);
+        kpiDonut("kpiChurnValor", "kpiDonutChurnValor",
+            donutPayload(["Retido", "Churn"], [retido, churn], ["#1D9E75", "#E24B4A"], "Sem churn"),
+            (v) => brlCompact.format(v || 0));
+
+        // 4) Churn % (retenção × churn)
+        const cp = Number(r.churn_pct) || 0;
+        kpiDonut("kpiChurnPct", "kpiDonutChurnPct",
+            donutPayload(["Retenção", "Churn"], [Math.max(0, 1 - cp) * 100, cp * 100], ["#1D9E75", "#E24B4A"], "Sem churn"),
+            (v) => `${Number(v || 0).toFixed(1).replace(".", ",")}%`);
+
+        // 5) Clientes ativos × churns do mês
+        kpiDonut("kpiClientes", "kpiDonutClientes",
+            donutPayload(["Ativos", "Churn no mês"], [r.clientes || 0, r.churn_qtd || 0], ["#1D9E75", "#E24B4A"], "Sem clientes"),
+            (v) => num.format(v || 0));
+
+        // 6) LTV por faixa
+        const bands = [
+            { label: "< 50k", min: 0, max: 50000 },
+            { label: "50–100k", min: 50000, max: 100000 },
+            { label: "100–250k", min: 100000, max: 250000 },
+            { label: "250k+", min: 250000, max: Infinity },
+        ];
+        const counts = bands.map(() => 0);
+        (DATA.ranking_ativos || []).forEach((c) => {
+            const ltv = Number(c.ltv) || 0;
+            for (let i = 0; i < bands.length; i++) {
+                if (ltv >= bands[i].min && ltv < bands[i].max) { counts[i]++; break; }
+            }
+        });
+        kpiDonut("kpiLtv", "kpiDonutLtv",
+            donutPayload(bands.map((b) => b.label), counts, ["#378ADD", "#1D9E75", "#EF9F27", "#8B5CF6"], "Sem dados"),
+            (v) => `${num.format(v || 0)} cliente(s)`);
     }
 
     function baseOpts(extra) {
@@ -312,4 +430,108 @@
     });
 
     window.MRR = { paginar, mudarTamanho, extrato };
+})();
+
+/* ─── Modo TV ─────────────────────────────────────────────────────────────
+ * Layout de tela cheia para a TV do escritório. Entra pelo botão (fullscreen)
+ * ou por ?tv=1 (kiosk). Auto-refresh a cada 10 min e relógio.
+ */
+(function () {
+    "use strict";
+
+    var REFRESH_MS = 10 * 60 * 1000;
+    var clockTimer = null;
+    var refreshTimer = null;
+
+    function pad(n) { return String(n).padStart(2, "0"); }
+    function isTv() { return document.body.classList.contains("mrr-tv"); }
+
+    function tick() {
+        var el = document.getElementById("tvClock");
+        if (!el) return;
+        var d = new Date();
+        el.textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+    }
+
+    function startClock() {
+        tick();
+        if (!clockTimer) clockTimer = setInterval(tick, 1000);
+    }
+    function stopClock() {
+        if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    }
+
+    function startRefresh() {
+        if (!refreshTimer) {
+            refreshTimer = setInterval(function () { window.location.reload(); }, REFRESH_MS);
+        }
+    }
+    function stopRefresh() {
+        if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+    }
+
+    function markUpdated() {
+        var el = document.getElementById("tvUltimaAtualizacao");
+        if (!el) return;
+        var d = new Date();
+        el.textContent = "Atualizado às " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+
+    function resizeCharts() {
+        setTimeout(function () { window.dispatchEvent(new Event("resize")); }, 60);
+    }
+
+    function setUrl(tv) {
+        try {
+            var url = new URL(window.location.href);
+            if (tv) url.searchParams.set("tv", "1");
+            else url.searchParams.delete("tv");
+            window.history.replaceState({}, "", url.pathname + url.search);
+        } catch (e) { /* noop */ }
+    }
+
+    function enterTv(fullscreen) {
+        document.body.classList.add("mrr-tv");
+        setUrl(true);
+        startClock();
+        markUpdated();
+        startRefresh();
+        resizeCharts();
+        if (fullscreen) {
+            var root = document.documentElement;
+            if (root.requestFullscreen) root.requestFullscreen().catch(function () {});
+        }
+    }
+
+    function exitTv() {
+        document.body.classList.remove("mrr-tv");
+        setUrl(false);
+        stopClock();
+        stopRefresh();
+        if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(function () {});
+        }
+        resizeCharts();
+    }
+
+    function init() {
+        var tvQuery = new URLSearchParams(window.location.search).get("tv") === "1";
+        if (tvQuery || isTv()) enterTv(false);
+
+        var enter = document.getElementById("tvEnter");
+        if (enter) enter.addEventListener("click", function () { enterTv(true); });
+
+        var exit = document.getElementById("tvExit");
+        if (exit) exit.addEventListener("click", exitTv);
+
+        document.addEventListener("fullscreenchange", function () {
+            if (!document.fullscreenElement && isTv()) exitTv();
+        });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+    } else {
+        init();
+    }
 })();

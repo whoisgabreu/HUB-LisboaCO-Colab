@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
     <link rel="stylesheet" href="static/style/styles.css">
     <link rel="stylesheet" href="static/style/hub-projetos.css">
+    <link rel="stylesheet" href="static/style/health-score.css">
     <link rel="stylesheet" href="static/style/tema-claro.css">
     <script src="/static/vendor/marked/marked.min.js" defer></script>
     <script src="/static/vendor/dompurify/purify.min.js" defer></script>
@@ -20,6 +21,7 @@
             nivelAcesso: "{{ session.nivel_acesso }}",
             acessosTelas: {{ session.get('acessos_telas', {}) | tojson }}
         };
+        window.HEALTH_POR_CLIENTE = {{ health_por_cliente | tojson }};
     </script>
     {% include "components/icon_title.html" %}
 
@@ -107,7 +109,15 @@
                                     <div class="project-icon">
                                         <i class="fa-solid fa-building"></i>
                                     </div>
-                                    <span class="project-status status-ativo">{{ projetos|length }} projeto(s)</span>
+                                    <div class="project-header-side">
+                                        <span class="project-status status-ativo">{{ projetos|length }} projeto(s)</span>
+                                        {% set _h = health_por_cliente.get(cliente_nome) if health_por_cliente else none %}
+                                        <a class="project-health-link" href="/health-score?cliente={{ cliente_nome|urlencode }}" onclick="event.stopPropagation();" title="Abrir Health Score deste cliente">
+                                            {% set bandeira = _h.bandeira if _h else 'Sem notas' %}
+                                            {% set score = _h.score if _h else none %}
+                                            {% include "components/health_badge.html" %}
+                                        </a>
+                                    </div>
                                 </div>
                                 <h3 class="project-title">{{ cliente_nome|title }}</h3>
                                 <p class="project-description">
@@ -148,7 +158,15 @@
                                     <div class="project-icon">
                                         <i class="fa-solid fa-building"></i>
                                     </div>
-                                    <span class="project-status status-onetime">{{ projetos|length }} projeto(s)</span>
+                                    <div class="project-header-side">
+                                        <span class="project-status status-onetime">{{ projetos|length }} projeto(s)</span>
+                                        {% set _h = health_por_cliente.get(cliente_nome) if health_por_cliente else none %}
+                                        <a class="project-health-link" href="/health-score?cliente={{ cliente_nome|urlencode }}" onclick="event.stopPropagation();" title="Abrir Health Score deste cliente">
+                                            {% set bandeira = _h.bandeira if _h else 'Sem notas' %}
+                                            {% set score = _h.score if _h else none %}
+                                            {% include "components/health_badge.html" %}
+                                        </a>
+                                    </div>
                                 </div>
                                 <h3 class="project-title">{{ cliente_nome|title }}</h3>
                                 <p class="project-description">
@@ -188,7 +206,14 @@
                                     <div class="project-icon">
                                         <i class="fa-solid fa-building"></i>
                                     </div>
-                                    <span class="project-status status-onboarding">{{ projetos|length }} projeto(s)</span>
+                                    <div class="project-header-side">
+                                        <span class="project-status status-onboarding">{{ projetos|length }} projeto(s)</span>
+                                        <a class="project-health-link" href="/health-score?cliente={{ cliente_nome|urlencode }}" onclick="event.stopPropagation();" title="Abrir Health Score deste cliente">
+                                            {% set bandeira = 'Onboarding' %}
+                                            {% set score = none %}
+                                            {% include "components/health_badge.html" %}
+                                        </a>
+                                    </div>
                                 </div>
                                 <h3 class="project-title">{{ cliente_nome|title }}</h3>
                                 <p class="project-description">
@@ -228,7 +253,14 @@
                                     <div class="project-icon inactive">
                                         <i class="fa-solid fa-building"></i>
                                     </div>
-                                    <span class="project-status status-inativo">{{ projetos|length }} projeto(s)</span>
+                                    <div class="project-header-side">
+                                        <span class="project-status status-inativo">{{ projetos|length }} projeto(s)</span>
+                                        <span class="project-health">
+                                            {% set bandeira = 'Inativo' %}
+                                            {% set score = none %}
+                                            {% include "components/health_badge.html" %}
+                                        </span>
+                                    </div>
                                 </div>
                                 <h3 class="project-title">{{ cliente_nome|title }}</h3>
                                 <p class="project-description">

@@ -1,0 +1,8 @@
+{%- set _map_cls = {'Safe': 'safe', 'Stable': 'stable', 'Care': 'care', 'Alert': 'alert', 'Danger': 'danger', 'Sem notas': 'empty', 'Onboarding': 'onboarding', 'Inativo': 'inativo'} -%}
+{%- set _map_icon = {'Safe': 'fa-shield-heart', 'Stable': 'fa-heart', 'Care': 'fa-hand-holding-heart', 'Alert': 'fa-triangle-exclamation', 'Danger': 'fa-heart-crack', 'Sem notas': 'fa-minus', 'Onboarding': 'fa-seedling', 'Inativo': 'fa-circle-minus'} -%}
+{%- set _b = bandeira if bandeira is defined and bandeira in _map_cls else 'Sem notas' -%}
+<span class="hs-badge hs-badge-{{ _map_cls[_b] }}" title="Health Score{% if score is defined and score is not none %} · {{ score }}/100{% endif %}">
+    <i class="fas {{ _map_icon[_b] }}"></i>
+    <span class="hs-badge-label">{{ _b }}</span>
+    {% if score is defined and score is not none %}<span class="hs-badge-score">{{ score }}</span>{% endif %}
+</span>

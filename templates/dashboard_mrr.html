@@ -13,13 +13,25 @@
     {% include "components/icon_title.html" %}
 </head>
 
-<body>
+<body class="{% if request.args.get('tv') == '1' %}mrr-tv{% endif %}">
     {% include "components/header.html" %}
     {% include "components/sidebar.html" %}
 
     <div class="app-container">
         <div class="sidebar-overlay"></div>
         <main class="main-container">
+            <div class="mrr-tv-bar" id="tvBar">
+                <div class="mrr-tv-title">
+                    <h2>Métricas &amp; Evolução</h2>
+                    <p>Painel da carteira</p>
+                </div>
+                <div class="mrr-tv-meta">
+                    <span id="tvUltimaAtualizacao">—</span>
+                    <span class="mrr-tv-clock" id="tvClock">--:--:--</span>
+                    <button type="button" class="mrr-tv-btn" id="tvExit"><i class="fas fa-xmark"></i> Sair</button>
+                </div>
+            </div>
+
             <header class="mrr-page-header">
                 <div>
                     <h2>Métricas &amp; Evolução</h2>
@@ -33,6 +45,7 @@
                         <option value="36">Últimos 36 meses</option>
                         <option value="0">Tudo</option>
                     </select>
+                    <button type="button" class="mrr-tv-btn" id="tvEnter"><i class="fas fa-tv"></i> Modo TV</button>
                     {% set _caps = session.get('capacidades', []) or [] %}
                     {% if ('gestao_ampla' in _caps) or (session.nivel_acesso == 'Admin') %}
                     <a href="/admin/mrr-historico" class="mrr-admin-link"><i class="fas fa-pen"></i> Editar histórico</a>
@@ -48,38 +61,65 @@
             {% else %}
 
             <div class="mrr-grid mrr-grid-kpis">
-                <div class="mrr-card">
-                    <div class="kpi-label">MRR Atual</div>
-                    <div class="kpis-main"><span class="kpi-value" id="kpiMrr">—</span></div>
-                    <div class="kpi-subtext" id="kpiMrrRef">—</div>
-                </div>
-                <div class="mrr-card">
-                    <div class="kpi-label">Variação MRR (mês)</div>
-                    <div class="kpis-main">
-                        <span class="kpi-value" id="kpiDelta">—</span>
-                        <span class="kpi-variation" id="kpiDeltaPct"></span>
+                <div class="mrr-card mrr-kpi-donut-card">
+                    <div class="mrr-kpi-ring">
+                        <canvas id="kpiDonutMrr"></canvas>
+                        <div class="mrr-kpi-center"><span class="mrr-kpi-center-value" id="kpiMrr">—</span></div>
                     </div>
-                    <div class="kpi-subtext">Comparado ao mês anterior</div>
+                    <div class="mrr-kpi-meta">
+                        <div class="kpi-label">MRR Atual</div>
+                        <div class="kpi-subtext" id="kpiMrrRef">—</div>
+                    </div>
                 </div>
-                <div class="mrr-card">
-                    <div class="kpi-label">Churn (mês)</div>
-                    <div class="kpis-main"><span class="kpi-value" id="kpiChurn">—</span></div>
-                    <div class="kpi-subtext" id="kpiChurnSub">—</div>
+                <div class="mrr-card mrr-kpi-donut-card">
+                    <div class="mrr-kpi-ring">
+                        <canvas id="kpiDonutDelta"></canvas>
+                        <div class="mrr-kpi-center"><span class="mrr-kpi-center-value" id="kpiDelta">—</span></div>
+                    </div>
+                    <div class="mrr-kpi-meta">
+                        <div class="kpi-label">Variação MRR (mês)</div>
+                        <div class="kpi-subtext" id="kpiDeltaSub">—</div>
+                    </div>
                 </div>
-                <div class="mrr-card">
-                    <div class="kpi-label">Churn %</div>
-                    <div class="kpis-main"><span class="kpi-value" id="kpiChurnPct">—</span></div>
-                    <div class="kpi-subtext">Sobre o MRR do mês anterior</div>
+                <div class="mrr-card mrr-kpi-donut-card">
+                    <div class="mrr-kpi-ring">
+                        <canvas id="kpiDonutChurnValor"></canvas>
+                        <div class="mrr-kpi-center"><span class="mrr-kpi-center-value" id="kpiChurn">—</span></div>
+                    </div>
+                    <div class="mrr-kpi-meta">
+                        <div class="kpi-label">Churn (mês)</div>
+                        <div class="kpi-subtext" id="kpiChurnSub">—</div>
+                    </div>
                 </div>
-                <div class="mrr-card">
-                    <div class="kpi-label">Clientes Ativos</div>
-                    <div class="kpis-main"><span class="kpi-value" id="kpiClientes">—</span></div>
-                    <div class="kpi-subtext">No mês de referência</div>
+                <div class="mrr-card mrr-kpi-donut-card">
+                    <div class="mrr-kpi-ring">
+                        <canvas id="kpiDonutChurnPct"></canvas>
+                        <div class="mrr-kpi-center"><span class="mrr-kpi-center-value" id="kpiChurnPct">—</span></div>
+                    </div>
+                    <div class="mrr-kpi-meta">
+                        <div class="kpi-label">Churn %</div>
+                        <div class="kpi-subtext" id="kpiChurnRetencao">—</div>
+                    </div>
                 </div>
-                <div class="mrr-card">
-                    <div class="kpi-label">LTV Médio</div>
-                    <div class="kpis-main"><span class="kpi-value" id="kpiLtvMedio">—</span></div>
-                    <div class="kpi-subtext">Receita recorrente acumulada / cliente</div>
+                <div class="mrr-card mrr-kpi-donut-card">
+                    <div class="mrr-kpi-ring">
+                        <canvas id="kpiDonutClientes"></canvas>
+                        <div class="mrr-kpi-center"><span class="mrr-kpi-center-value" id="kpiClientes">—</span></div>
+                    </div>
+                    <div class="mrr-kpi-meta">
+                        <div class="kpi-label">Clientes Ativos</div>
+                        <div class="kpi-subtext" id="kpiClientesSub">—</div>
+                    </div>
+                </div>
+                <div class="mrr-card mrr-kpi-donut-card">
+                    <div class="mrr-kpi-ring">
+                        <canvas id="kpiDonutLtv"></canvas>
+                        <div class="mrr-kpi-center"><span class="mrr-kpi-center-value" id="kpiLtvMedio">—</span></div>
+                    </div>
+                    <div class="mrr-kpi-meta">
+                        <div class="kpi-label">LTV Médio</div>
+                        <div class="kpi-subtext" id="kpiLtvSub">—</div>
+                    </div>
                 </div>
             </div>
 
@@ -102,7 +142,16 @@
                 </div>
             </div>
 
-            <div class="mrr-card">
+            <div class="mrr-card chart-card mrr-chart-full">
+                <div class="chart-title">Evolução do Health Score</div>
+                <p class="mrr-chart-sub">Média do score da carteira e distribuição de flags por semana preenchida · últimas 12 semanas.</p>
+                <div class="chart-box">
+                    <canvas id="hsEvolutionChart"></canvas>
+                    <div class="mrr-chart-empty" id="hsEvolutionEmpty" style="display:none;">Sem avaliações no período.</div>
+                </div>
+            </div>
+
+            <div class="mrr-card mrr-ltv-card">
                 <div class="mrr-table-head">
                     <div class="chart-title" style="margin:0;">LTV por Cliente · Ativos</div>
                     <input type="text" id="mrrBusca" class="mrr-search" placeholder="Pesquisar cliente...">
@@ -139,6 +188,11 @@
             ranking_ativos: {{ ranking_ativos | tojson }}
         };
     </script>
+    <script>
+        window.HS_EVOLUCAO = {{ evolucao | tojson }};
+        window.HS_EVOLUCAO_TARGET = "hsEvolutionChart";
+    </script>
+    <script src="static/js/health-evolution.js" defer></script>
     <script src="static/js/dashboard_mrr.js" defer></script>
     {% include "components/modal-configuracoes.html" %}
     <script src="static/js/tema.js"></script>
