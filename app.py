@@ -1315,15 +1315,6 @@ def _ciclo_vida_from_projetos(projetos_lista):
     return "Ongoing"
 
 
-def _projetos_visiveis_usuario(db, projs, email):
-    """Mesma regra de escopo do _buscar_projetos_db (gestão ampla ou squad/responsável)."""
-    if permissions.is_gestao_ampla():
-        return True
-    squad_ids = session.get("squad_ids", []) or []
-    ids = set(permissions.projeto_ids_das_squads(db, squad_ids))
-    return any((p.pipefy_id in ids) or (p.responsavel_projeto == email) for p in projs)
-
-
 def _moeda_para_brl(valor, moeda, usd_rate):
     try:
         valor = float(valor or 0)
@@ -1335,25 +1326,13 @@ def _moeda_para_brl(valor, moeda, usd_rate):
 
 
 def _buscar_projetos_db(model_class, email_investidor, squad_usuario, status=None):
-    """Busca projetos no banco (escopo por capacidade de gestão / squads v2_)."""
+    """Busca projetos no banco. A visibilidade é global (sem bloqueio por squad/responsável)."""
     try:
         with Session() as db:
-            # Se model_class for Projeto (unificado), adicionamos o filtro de status
             query = db.query(model_class)
             if model_class == Projeto and status:
                 query = query.filter_by(status=status)
-
-            if permissions.is_gestao_ampla():
-                projetos = query.all()
-            else:
-                from sqlalchemy import or_
-                squad_ids = session.get("squad_ids", []) or []
-                ids = permissions.projeto_ids_das_squads(db, squad_ids)
-                projetos = query.filter(or_(
-                    Projeto.pipefy_id.in_(ids),
-                    Projeto.responsavel_projeto == email_investidor,
-                )).all()
-            return [_projeto_to_dict(p) for p in projetos]
+            return [_projeto_to_dict(p) for p in query.all()]
     except SQLAlchemyError as e:
         print(f"Erro ao buscar projetos ({model_class.__tablename__}): {e}")
         return []
@@ -2010,10 +1989,7 @@ def hub_projetos():
     # Squads disponíveis (v2_)
     try:
         with Session() as db:
-            if permissions.is_gestao_ampla():
-                squads = [s["nome"] for s in permissions.listar_squads(db)]
-            else:
-                squads = [s["nome"] for s in permissions.listar_squads(db, ids=session.get("squad_ids", []) or [])]
+            squads = [s["nome"] for s in permissions.listar_squads(db)]
     except SQLAlchemyError as e:
         print(f"Erro ao buscar squads: {e}")
         squads = []
@@ -2103,28 +2079,14 @@ def hub_remuneracao():
 
 
             # 2. Busca métricas mais recentes agrupadas por investidor
-            u_squad = session.get("squad")
-
             query_metricas = db.query(MetricaMensal, Investidor).join(
                 Investidor, MetricaMensal.email_investidor == Investidor.email
             )
-
-            # Escopo por squad: apenas quando o usuário tem somente gestão de squad
-            if permissions.is_gestao_squad() and not permissions.is_gestao_ampla():
-                if not u_squad:
-                    metricas_raw = []
-                else:
-                    metricas_raw = query_metricas.filter(Investidor.squad == u_squad).order_by(
-                        MetricaMensal.email_investidor,
-                        MetricaMensal.ano.desc(),
-                        MetricaMensal.mes.desc()
-                    ).all()
-            else:
-                metricas_raw = query_metricas.order_by(
-                    MetricaMensal.email_investidor,
-                    MetricaMensal.ano.desc(),
-                    MetricaMensal.mes.desc()
-                ).all()
+            metricas_raw = query_metricas.order_by(
+                MetricaMensal.email_investidor,
+                MetricaMensal.ano.desc(),
+                MetricaMensal.mes.desc()
+            ).all()
 
         # Agrupa histórico por investidor
         investidores_dict = {}
@@ -3191,8 +3153,6 @@ def health_score_salvar():
             projs = db.query(Projeto).filter(Projeto.nome == cliente_nome).all()
             if not projs:
                 return jsonify({"error": "Cliente não encontrado."}), 404
-            if not _projetos_visiveis_usuario(db, projs, usuario):
-                return jsonify({"error": "Sem permissão para este cliente."}), 403
             ciclo = _ciclo_vida_from_projetos([{"status": p.status} for p in projs])
             anchor_id = min(
                 (p.pipefy_id for p in projs if p.pipefy_id is not None), default=None
@@ -3226,9 +3186,6 @@ def health_score_salvar():
 def health_score_historico(cliente_nome):
     try:
         with Session() as db:
-            projs = db.query(Projeto).filter(Projeto.nome == cliente_nome).all()
-            if projs and not _projetos_visiveis_usuario(db, projs, session.get("email")):
-                return jsonify({"error": "Sem permissão para este cliente."}), 403
             itens = health_score_svc.listar_historico(db, cliente_nome)
         return jsonify({"cliente_nome": cliente_nome, "historico": itens})
     except Exception as e:
@@ -3269,8 +3226,7 @@ def operacao():
             meus_projetos = OperacaoService.get_projetos_operacao(
                 db, email,
                 gestao_ampla=permissions.is_gestao_ampla(),
-                apenas_squad=permissions.apenas_gestao_squad(),
-                squad_ids=session.get("squad_ids", []) or [],
+                todos=True,
             )
             if meus_projetos:
                 project_ids = [p["pipefy_id"] for p in meus_projetos if p.get("pipefy_id")]
@@ -3321,25 +3277,9 @@ def criativa():
                 Investidor.id.in_(ids_criativa or [-1]),
             )
 
-            # Regras de visualização por capacidade/squad (v2)
+            # Regras de visualização (v2): gestão vê todos; demais veem apenas a si
             u_email = session.get("email")
-            squad_ids_usuario = session.get("squad_ids", []) or []
-
-            if permissions.is_gestao_ampla():
-                pass
-            elif permissions.is_gestao_squad():
-                if not squad_ids_usuario:
-                    query = query.filter(Investidor.id == -1)
-                else:
-                    membros = db.execute(
-                        _sqltext(
-                            f"SELECT investidor_id FROM {permissions.SCHEMA}.v2_investidor_squads "
-                            "WHERE squad_id = ANY(:s)"
-                        ),
-                        {"s": squad_ids_usuario},
-                    ).all()
-                    query = query.filter(Investidor.id.in_([m[0] for m in membros] or [-1]))
-            else:
+            if not permissions.is_gestao():
                 query = query.filter(Investidor.email == u_email)
 
             designers = query.order_by(Investidor.squad, Investidor.nome).all()
@@ -3638,15 +3578,6 @@ def update_criativa_contratados():
 
     try:
         with Session() as db:
-            # Validação de Squad para Coordenador
-            if permissions.apenas_gestao_squad():
-                u_squad = session.get("squad")
-                if not u_squad:
-                    return jsonify({"error": "Coordenador sem Squad atribuída."}), 403
-                target_user = db.query(Investidor).filter_by(email=email).first()
-                if not target_user or target_user.squad != u_squad:
-                    return jsonify({"error": "Acesso restrito à sua Squad."}), 403
-
             record = _get_or_create_entrega_record(db, email, int(mes), int(ano))
             lista = list(record.entregas_criativos or [])
 
@@ -3704,15 +3635,6 @@ def update_criativa_entregues():
 
     try:
         with Session() as db:
-            # Validação de Squad para Coordenador
-            if permissions.apenas_gestao_squad() and user_email != email:
-                u_squad = session.get("squad")
-                if not u_squad:
-                    return jsonify({"error": "Coordenador sem Squad atribuída."}), 403
-                target_user = db.query(Investidor).filter_by(email=email).first()
-                if not target_user or target_user.squad != u_squad:
-                    return jsonify({"error": "Acesso restrito à sua Squad."}), 403
-
             record = _get_or_create_entrega_record(db, email, int(mes), int(ano))
             lista_atual = list(record.entregas_criativos or [])
 
@@ -4090,15 +4012,6 @@ def update_entregas_operacao_entregues():
                 responsavel = expected
             # ──────────────────────────────────────────────────────────────
 
-            # Validação de Squad para Coordenador
-            if permissions.apenas_gestao_squad() and user_email != email:
-                u_squad = session.get("squad")
-                if not u_squad:
-                    return jsonify({"error": "Coordenador sem Squad atribuída."}), 403
-                target_user = db.query(Investidor).filter_by(email=email).first()
-                if not target_user or target_user.squad != u_squad:
-                    return jsonify({"error": "Acesso restrito à sua Squad."}), 403
-
             record = _get_or_create_entrega_record(db, email, int(mes), int(ano))
             lista = _update_entrega_op_entregues(
                 list(record.entregas_operacao or []),
@@ -4215,15 +4128,6 @@ def get_op_deliveries_coord(email, mes, ano):
         return jsonify({"error": "Acesso restrito"}), 403
     try:
         with Session() as db:
-            # Validação de Squad para Coordenador
-            if permissions.apenas_gestao_squad():
-                u_squad = session.get("squad")
-                if not u_squad:
-                    return jsonify({"error": "Coordenador sem Squad atribuída."}), 403
-                target_user = db.query(Investidor).filter_by(email=email).first()
-                if not target_user or target_user.squad != u_squad:
-                    return jsonify({"error": "Acesso restrito à sua Squad."}), 403
-
             entregas = db.query(MonthlyDelivery).filter_by(
                 email=email, month=mes, year=ano
             ).all()
@@ -4257,15 +4161,6 @@ def update_op_delivery_coord():
         return jsonify({"error": "Dados inválidos"}), 400
     try:
         with Session() as db:
-            # Validação de Squad para Coordenador
-            if permissions.apenas_gestao_squad():
-                u_squad = session.get("squad")
-                if not u_squad:
-                    return jsonify({"error": "Coordenador sem Squad atribuída."}), 403
-                target_user = db.query(Investidor).filter_by(email=email).first()
-                if not target_user or target_user.squad != u_squad:
-                    return jsonify({"error": "Acesso restrito à sua Squad."}), 403
-
             entry = db.query(MonthlyDelivery).filter_by(
                 email=email, client_id=int(client_id),
                 delivery_type=delivery_type, month=mes, year=ano
@@ -5195,22 +5090,6 @@ def vincular_investidor():
     pipefy_id = data.get("pipefy_id_projeto")
     cientista = data.get("cientista", False)
 
-    user_squad = session.get("squad")
-
-    if permissions.apenas_gestao_squad():
-        if not user_squad:
-            return jsonify({"error": "Coordenador sem Squad atribuída."}), 403
-        
-        # Valida se o projeto pertence à squad do coordenador
-        try:
-            with Session() as db:
-                projeto = db.query(Projeto).filter_by(pipefy_id=str(pipefy_id)).first()
-                
-                if not projeto or projeto.squad_atribuida != user_squad:
-                    return jsonify({"error": "Acesso restrito à sua Squad."}), 403
-        except SQLAlchemyError:
-            pass # Continua para a lógica principal que lidará com erros de banco
-    
     if not email_investidor or not pipefy_id:
         return jsonify({"error": "E-mail e ID do projeto são obrigatórios."}), 400
 
@@ -5548,18 +5427,14 @@ def update_projeto_local(pipefy_id):
 
 
 def _pode_editar_projeto(projeto) -> bool:
-    """Responsável pelo projeto ou quem tem 'projetos: editar' (com escopo de squad)."""
+    """Responsável pelo projeto, Admin ou quem tem 'projetos: editar'."""
     if projeto is None:
         return False
     if permissions.is_admin():
         return True
     if session.get("email") and session.get("email") == projeto.responsavel_projeto:
         return True
-    if not permissions.pode_tela("projetos", "editar"):
-        return False
-    if permissions.apenas_gestao_squad():
-        return bool(session.get("squad")) and projeto.squad_atribuida == session.get("squad")
-    return True
+    return permissions.pode_tela("projetos", "editar")
 
 
 @app.route("/api/projetos/<int:pipefy_id>/contexto", methods=["GET"])
@@ -5841,14 +5716,6 @@ def api_projetos_por_cliente():
             q = db.query(Projeto).filter(Projeto.nome == nome)
             if status:
                 q = q.filter(Projeto.status == status)
-            if not permissions.is_gestao_ampla():
-                from sqlalchemy import or_
-                squad_ids = session.get("squad_ids", []) or []
-                ids = permissions.projeto_ids_das_squads(db, squad_ids)
-                q = q.filter(or_(
-                    Projeto.pipefy_id.in_(ids),
-                    Projeto.responsavel_projeto == session.get("email"),
-                ))
             projetos = sorted(q.all(), key=lambda p: p.pipefy_id or 0)
             return jsonify([_projeto_to_dict(p) for p in projetos])
     except SQLAlchemyError as e:
@@ -5858,17 +5725,12 @@ def api_projetos_por_cliente():
 @app.route("/api/projetos/<int:pipefy_id>", methods=["GET"])
 @check_session
 def get_projeto(pipefy_id):
-    """Retorna um projeto específico (com status), respeitando o escopo de squad."""
+    """Retorna um projeto específico (com status). Visibilidade global."""
     try:
         with Session() as db:
             p = db.query(Projeto).filter(Projeto.pipefy_id == pipefy_id).first()
             if not p:
                 return jsonify({"error": "Projeto não encontrado."}), 404
-            if not permissions.is_gestao_ampla():
-                squad_ids = session.get("squad_ids", []) or []
-                ids = permissions.projeto_ids_das_squads(db, squad_ids)
-                if pipefy_id not in ids and p.responsavel_projeto != session.get("email"):
-                    return jsonify({"error": "Acesso restrito."}), 403
             return jsonify({**_projeto_to_dict(p), "status": p.status})
     except SQLAlchemyError as e:
         return jsonify({"error": str(e)}), 500
@@ -5892,24 +5754,12 @@ def get_faturamento_variavel(pipefy_id):
         return jsonify({"error": str(e)}), 500
 
 
-def _faturamento_permitido(pipefy_id):
-    """Gestão pode editar; Coordenador (gestão de squad) só na própria squad."""
-    if not permissions.apenas_gestao_squad():
-        return True
-    with Session() as db:
-        proj = db.query(Projeto).filter_by(pipefy_id=pipefy_id).first()
-    return bool(proj and proj.squad_atribuida == session.get("squad"))
-
-
 @app.route("/api/projetos/<int:pipefy_id>/faturamento-variavel", methods=["POST"])
 @check_session
 @check_access(["Gerência", "Sócio", "Coordenador"])
 def post_faturamento_variavel(pipefy_id):
     """Cria ou atualiza o registro de faturamento variável para um mês/ano.
-    Acesso restrito: gestão (Gerência/Sócio/Coordenador), com escopo de squad."""
-    if not _faturamento_permitido(pipefy_id):
-        return jsonify({"error": "Acesso restrito à sua Squad."}), 403
-
+    Acesso restrito: gestão (Gerência/Sócio/Coordenador)."""
     data = request.json or {}
     mes = data.get("mes")
     ano = data.get("ano")
@@ -5950,9 +5800,6 @@ def post_faturamento_variavel(pipefy_id):
 def put_faturamento_variavel(pipefy_id, mes, ano):
     """Atualiza o registro de faturamento variável de um mês/ano específico.
     Delega ao POST (upsert idempotente)."""
-    if not _faturamento_permitido(pipefy_id):
-        return jsonify({"error": "Acesso restrito à sua Squad."}), 403
-
     data = request.json or {}
     data["mes"] = mes
     data["ano"] = ano
@@ -5991,9 +5838,6 @@ def put_faturamento_variavel(pipefy_id, mes, ano):
 @check_access(["Gerência", "Sócio", "Coordenador"])
 def delete_faturamento_variavel(pipefy_id, mes, ano):
     """Remove o registro de faturamento variável de um mês/ano específico."""
-    if not _faturamento_permitido(pipefy_id):
-        return jsonify({"error": "Acesso restrito à sua Squad."}), 403
-
     try:
         from services.faturamento_variavel import deletar_registro, aplicar_faturamento_variavel
         registro_id = request.args.get("id")

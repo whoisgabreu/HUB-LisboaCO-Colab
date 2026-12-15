@@ -15,8 +15,8 @@
         window.HEALTH_SCORE_DATA = {{ clientes | tojson }};
         window.HEALTH_SCORE_META = {
             pode_editar: {{ 'true' if pode_editar else 'false' }},
-            mes: {{ mes }},
-            ano: {{ ano }}
+            mes: {{ fim[5:7] | int }},
+            ano: {{ fim[0:4] | int }}
         };
     </script>
     {% include "components/icon_title.html" %}

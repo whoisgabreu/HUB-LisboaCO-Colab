@@ -10,14 +10,24 @@ from models import (
 
 class OperacaoService:
     @staticmethod
-    def get_projetos_operacao(db: Session, email: str, gestao_ampla: bool = False, apenas_squad: bool = False, squad_ids=None) -> list:
+    def get_projetos_operacao(db: Session, email: str, gestao_ampla: bool = False, apenas_squad: bool = False, squad_ids=None, todos: bool = False) -> list:
         """
-        Retorna todos os projetos vinculados e ativos ao usuário para a tela de operação.
-        Considera Projetos Ativos, Onetime e Inativos.
+        Retorna os projetos para a tela de operação.
+
+        - todos=True (ou gestao_ampla): visibilidade global (sem bloqueio por squad/vínculo).
+        - apenas_squad: apenas projetos das squads do usuário.
+        - padrão: apenas projetos vinculados ao usuário.
         """
         query = db.query(Projeto)
         meus_projetos_dict = {}
-        if gestao_ampla:
+
+        # Vínculos do usuário (usado para o flag cientista)
+        vinculos = db.query(InvestidorProjeto).filter(
+            InvestidorProjeto.email_investidor == email,
+            InvestidorProjeto.active == True
+        ).all()
+
+        if gestao_ampla or todos:
             for p in query.all():
                 if p.pipefy_id not in meus_projetos_dict:
                     meus_projetos_dict[p.pipefy_id] = p
@@ -29,24 +39,15 @@ class OperacaoService:
                 if p.pipefy_id not in meus_projetos_dict:
                     meus_projetos_dict[p.pipefy_id] = p
         else:
-            # Busca vínculos ativos do investidor
-            vinculos = db.query(InvestidorProjeto).filter(
-                InvestidorProjeto.email_investidor == email,
-                InvestidorProjeto.active == True
-            ).all()
-            
-            # Extrai os IDs dos projetos vinculados
             ids_vinculados = [v.pipefy_id_projeto for v in vinculos]
-            
             if ids_vinculados:
                 projetos = query.filter(Projeto.pipefy_id.in_(ids_vinculados)).all()
                 for p in projetos:
                     if p.pipefy_id not in meus_projetos_dict:
                         meus_projetos_dict[p.pipefy_id] = p
 
-        # Prepara a lista a ser retornada
-        # Mapeamos os vínculos para saber quem é cientista
-        vinculos_map = {v.pipefy_id_projeto: v.cientista for v in vinculos} if 'vinculos' in locals() else {}
+        # Mapeia vínculos para saber quem é cientista
+        vinculos_map = {v.pipefy_id_projeto: v.cientista for v in vinculos}
 
         meus_projetos = []
         for p in meus_projetos_dict.values():
