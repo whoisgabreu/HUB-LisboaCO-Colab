@@ -59,7 +59,7 @@ CAP_TELAS = {
         "mrr_historico": "editar", "remuneracao": "editar", "feed_config": "editar",
         "nomenclaturas": "ver", "prompts": "ver",
     },
-    "gestao_squad": {
+    "gestao_equipe": {
         "metricas": "editar", "ranking": "editar", "projetos": "editar", "kanban": "editar",
         "operacao": "editar", "criativa": "editar", "remuneracao": "ver",
     },

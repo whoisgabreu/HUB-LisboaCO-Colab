@@ -271,7 +271,17 @@
                                     <label class="badge-chip">
                                         <input type="checkbox" value="{{ pos }}"> <span>{{ pos }}</span>
                                     </label>
+                                    {% if pos == 'Coordenador' %}
+                                    <label class="badge-chip badge-chip-cap" title="Chapter Leader / Captain (sub-coordenador)">
+                                        <input type="checkbox" id="userIsCap"> <span>CAP</span>
+                                    </label>
+                                    {% endif %}
                                     {% endfor %}
+                                    {% if 'Coordenador' not in options.posicoes %}
+                                    <label class="badge-chip badge-chip-cap" title="Chapter Leader / Captain (sub-coordenador)">
+                                        <input type="checkbox" id="userIsCap"> <span>CAP</span>
+                                    </label>
+                                    {% endif %}
                                 </div>
                             </div>
                             <div class="form-group full-width">
@@ -295,7 +305,9 @@
                                     <label>Perfil de Acesso *</label>
                                     <select id="userNivelAcesso" required>
                                         <option value="Usuário">Usuário</option>
+                                        {% if session.nivel_acesso == 'Admin' %}
                                         <option value="Admin">Admin</option>
+                                        {% endif %}
                                     </select>
                                 </div>
                                 <div class="form-group">
@@ -396,6 +408,7 @@
         };
         window.__USER_ROLE__ = "{{ session.cargo }}";
         window.HUB_TELAS = {{ options.telas | tojson }};
+        window.HUB_IS_ADMIN = {{ (session.nivel_acesso == 'Admin') | tojson }};
     </script>
     {% include "components/modal-configuracoes.html" %}
     <script src="static/js/tema.js"></script>

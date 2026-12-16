@@ -5577,3 +5577,20 @@ select:not([multiple]):not([size]):not(.filter-item select) {
     background-size: 12px !important;
 }
 
+.cap-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: .66rem;
+    font-weight: 700;
+    letter-spacing: .03em;
+    line-height: 1.4;
+    white-space: nowrap;
+    vertical-align: middle;
+    color: #f59e0b;
+    background: rgba(245, 158, 11, .16);
+    border: 1px solid rgba(245, 158, 11, .45);
+}
+
