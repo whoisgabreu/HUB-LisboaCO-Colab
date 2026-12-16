@@ -43,7 +43,7 @@ POSICOES = ["Gerência", "Sócio", "Coordenador", "Operação", "Tech", "People"
 CAPACIDADES = [
     ("admin", "Administrador (via nivel_acesso)"),
     ("gestao_ampla", "Gestão ampla (bypass de escopo)"),
-    ("gestao_squad", "Gestão com escopo por squad"),
+    ("gestao_equipe", "Gestão de equipe"),
     ("operacao_account", "Operação - Account"),
     ("operacao_gt", "Operação - Gestor de Tráfego"),
     ("criativa", "Entregas Criativas"),
@@ -55,7 +55,7 @@ CAPACIDADES = [
 POSICAO_CAPACIDADES = {
     "Gerência": ["gestao_ampla"],
     "Sócio": ["gestao_ampla"],
-    "Coordenador": ["gestao_squad"],
+    "Coordenador": ["gestao_equipe"],
     "Operação": ["operacao_account", "operacao_gt"],
     "Tech": ["tech"],
     "People": ["people"],
@@ -177,7 +177,8 @@ def _create_tables(conn):
         f"""
         CREATE TABLE IF NOT EXISTS {SCHEMA}.v2_investidor_flags (
             investidor_id INTEGER PRIMARY KEY,
-            pode_gerenciar_feed BOOLEAN NOT NULL DEFAULT FALSE
+            pode_gerenciar_feed BOOLEAN NOT NULL DEFAULT FALSE,
+            is_cap BOOLEAN NOT NULL DEFAULT FALSE
         )
         """,
         f"""

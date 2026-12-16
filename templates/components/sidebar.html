@@ -18,18 +18,19 @@
         {% set caps = session.get('capacidades', []) or [] %}
         {% set is_admin = (session.nivel_acesso == 'Admin') %}
         {% set is_gestao_ampla = ('gestao_ampla' in caps) or is_admin %}
-        {% set is_gestao_squad = ('gestao_squad' in caps) %}
+        {% set is_gestao_equipe = ('gestao_equipe' in caps) or ('gestao_squad' in caps) %}
         {% set acessos = session.get('acessos_telas', {}) or {} %}
         {% set pode_metricas = acessos.get('metricas', 'ver') != 'nenhum' %}
         {% set pode_ranking = acessos.get('ranking', 'ver') != 'nenhum' %}
         {% set pode_projetos = acessos.get('projetos', 'ver') != 'nenhum' %}
         {% set pode_kanban = acessos.get('kanban', 'ver') != 'nenhum' %}
         {% set pode_tech = acessos.get('tech', 'ver') != 'nenhum' or ('tech' in caps) or is_gestao_ampla %}
-        {% set _base_grupos = (acessos.get('grupos') if 'grupos' in acessos else ('ver' if (is_gestao_ampla or is_gestao_squad) else 'nenhum')) %}
+        {% set _base_grupos = (acessos.get('grupos') if 'grupos' in acessos else ('ver' if (is_gestao_ampla or is_gestao_equipe) else 'nenhum')) %}
         {% set pode_grupos = _base_grupos != 'nenhum' %}
         {% set pode_health_score = (acessos.get('health_score') if 'health_score' in acessos else _base_grupos) != 'nenhum' %}
         {% set pode_steps = (acessos.get('steps') if 'steps' in acessos else _base_grupos) != 'nenhum' %}
         {% set pode_mrr = (acessos.get('mrr_historico') if 'mrr_historico' in acessos else ('editar' if is_gestao_ampla else 'nenhum')) != 'nenhum' %}
+        {% set pode_usuarios = is_admin or (acessos.get('usuarios', 'nenhum') != 'nenhum') %}
 
         <a href="/feed" class="nav-item">
             <i class="fas fa-newspaper"></i>
@@ -63,8 +64,8 @@
         </div>
 
         <!-- Grupo Operação -->
-        {% set can_see_operacao = is_gestao_ampla or is_gestao_squad or ('operacao_account' in caps) or ('operacao_gt' in caps) %}
-        {% set can_see_criativa = is_gestao_ampla or is_gestao_squad or ('criativa' in caps) or ('operacao_account' in caps) or ('operacao_gt' in caps) %}
+        {% set can_see_operacao = is_gestao_ampla or is_gestao_equipe or ('operacao_account' in caps) or ('operacao_gt' in caps) %}
+        {% set can_see_criativa = is_gestao_ampla or is_gestao_equipe or ('criativa' in caps) or ('operacao_account' in caps) or ('operacao_gt' in caps) %}
 
         {# Grupo Entregas oculto (sem uso); reativar removendo o comentário:
         {% if can_see_operacao or can_see_criativa %}
@@ -109,18 +110,20 @@
            Aqui entrará o Repositório de Skills (acervo da operação, sincronizado com o GitHub). #}
 
         <!-- Grupo Administração -->
-        {% if is_admin %}
+        {% if is_admin or pode_usuarios %}
         <div class="nav-group" data-group="administracao">
             <div class="nav-group-header">
                 <span>Administração</span>
                 <i class="fas fa-chevron-right toggle-icon"></i>
             </div>
             <div class="nav-group-items">
-                {% if is_admin %}
+                {% if is_admin or pode_usuarios %}
                 <a href="/gerenciar-usuarios" class="nav-item">
                     <i class="fas fa-users-cog"></i>
                     <span>Usuários</span>
                 </a>
+                {% endif %}
+                {% if is_admin %}
                 <a href="/squads" class="nav-item">
                     <i class="fas fa-sitemap"></i>
                     <span>Squads</span>
@@ -147,7 +150,7 @@
         <i id="headerUserAvatar" class="fa-solid fa-user-tie user-avatar-icon"></i>
         {% endif %}
         <div class="sidebar-user-info">
-            <div class="sidebar-user-name" id="headerUserName">{{ session.nome or 'Usuário' }}</div>
+            <div class="sidebar-user-name" id="headerUserName">{{ session.nome or 'Usuário' }}{% if session.get('is_cap') %} <span class="cap-tag" title="Chapter Leader / Captain (sub-coordenador)">CAP</span>{% endif %}</div>
             <div class="sidebar-user-role" id="headerUserRole">{{ session.funcao or session.posicao or 'Colaborador' }}</div>
         </div>
         <button class="user-menu-btn">

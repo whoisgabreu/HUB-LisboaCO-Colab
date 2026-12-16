@@ -934,12 +934,12 @@ body.tema-claro .criativa-container .project-card .project-title { color: #11182
 body.tema-claro .criativa-container .project-card .project-description { color: #6b7280; }
 body.tema-claro .criativa-container .project-card .project-meta { color: #6b7280; border-top-color: #e5e7eb; }
 
-/* ═══ Seção por Squad ═══ */
-.criativa-squad-section {
+/* ═══ Seção por Cargo/Função ═══ */
+.criativa-grupo-section {
     margin-bottom: 2.5rem;
 }
 
-.criativa-squad-label {
+.criativa-grupo-label {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -954,25 +954,8 @@ body.tema-claro .criativa-container .project-card .project-meta { color: #6b7280
     width: 100%;
 }
 
-.criativa-squad-label i {
+.criativa-grupo-label i {
     font-size: 0.7rem;
-}
-
-/* ═══ Badge Squad no Detalhe ═══ */
-.detalhe-squad-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    margin-top: 0.3rem;
-    padding: 0.2rem 0.65rem;
-    border-radius: 20px;
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: #D61616;
-    background: rgba(214, 22, 22, 0.08);
-    border: 1px solid rgba(214, 22, 22, 0.25);
 }
 
 /* ═══ Badge de Cliente ═══ */
@@ -1231,4 +1214,4 @@ body.tema-claro .designer-kpi {
 
 body.tema-claro .designer-detalhe-avatar {
     box-shadow: 0 4px 15px rgba(214, 22, 22, 0.2);
-}
+}

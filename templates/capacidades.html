@@ -60,7 +60,7 @@
                 <div class="admin-wrap">
                     <div class="admin-card">
                         <h3>O que cada Posição concede</h3>
-                        <p class="hint">Ex.: Gestão total libera tudo; Gestão da squad limita à(s) squad(s) da pessoa.</p>
+                        <p class="hint">Ex.: Gestão total libera tudo; Gestão de equipe cobre a coordenação operacional.</p>
                         <div style="overflow-x:auto;">
                             <table class="matrix" id="tabelaPosicoes"></table>
                         </div>
@@ -86,7 +86,7 @@
         // Rótulos e explicações amigáveis por capacidade
         const CAP_META = {
             gestao_ampla:    { label: 'Gestão total',       grupo: 'gestao',   desc: 'Vê e gerencia tudo, sem escopo.' },
-            gestao_squad:    { label: 'Gestão da squad',    grupo: 'gestao',   desc: 'Gerencia apenas a(s) sua(s) squad(s).' },
+            gestao_equipe:   { label: 'Gestão de equipe',   grupo: 'gestao',   desc: 'Gestão de equipe (coordenação).' },
             operacao_account:{ label: 'Operação · Contas',  grupo: 'operacao', desc: 'Acesso à operação no perfil de Contas (Account).' },
             operacao_gt:     { label: 'Operação · Tráfego', grupo: 'operacao', desc: 'Acesso à operação no perfil de Gestor de Tráfego.' },
             criativa:        { label: 'Entregas criativas', grupo: 'outros',   desc: 'Acesso ao módulo de entregas criativas (Designer/Web-Designer).' },
@@ -95,7 +95,7 @@
             people:          { label: 'People / RH',        grupo: 'outros',   desc: 'Identifica a área de People / RH.' },
         };
         const GRUPO_ORDEM = ['gestao', 'operacao', 'outros'];
-        const ORDEM_CAP = ['gestao_ampla', 'gestao_squad', 'operacao_account', 'operacao_gt', 'criativa', 'cs_cx', 'tech', 'people'];
+        const ORDEM_CAP = ['gestao_ampla', 'gestao_equipe', 'operacao_account', 'operacao_gt', 'criativa', 'cs_cx', 'tech', 'people'];
         const OCULTAS = ['admin'];
 
         const CAPS_RAW = {{ capacidades | tojson }};

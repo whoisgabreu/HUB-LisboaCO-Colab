@@ -94,6 +94,12 @@
         return `<i class="fa-solid fa-user-tie${extra}"></i>`;
     }
 
+    function capTagHtml(u) {
+        return u && u.is_cap
+            ? ` <span class="cap-tag" title="Chapter Leader / Captain (sub-coordenador)">CAP</span>`
+            : "";
+    }
+
     async function api(url, options) {
         const resp = await fetch(url, Object.assign({ headers: { "Content-Type": "application/json" } }, options));
         let data = null;
@@ -362,7 +368,7 @@
         return `<div class="feed-repost-box">
             <div class="feed-repost-head">
                 <div class="feed-avatar tiny">${avatarHtml(o.autor.profile_picture, o.autor.nome)}</div>
-                <span class="feed-repost-autor">${esc(o.autor.nome)}</span>
+                <span class="feed-repost-autor">${esc(o.autor.nome)}${capTagHtml(o.autor)}</span>
                 <span class="feed-repost-meta">${esc(tempoRelativo(o.criado_em))}</span>
             </div>
             ${o.titulo ? `<div class="feed-repost-titulo">${esc(o.titulo)}</div>` : ""}
@@ -444,7 +450,7 @@
                 <div class="${avatarCls}"${avatarClick}>${avatarInner}</div>
                 <div class="feed-post-head-info">
                     <div class="feed-post-autor">
-                        ${nomeHtml}
+                        ${nomeHtml}${sis ? "" : capTagHtml(post.autor)}
                         ${seloSistema}${badgeTipo(post)} ${badgesExtras(post)}
                     </div>
                     <div class="feed-post-meta" title="${esc(dataCompleta(post.criado_em))}">${esc(post.autor.funcao || "")} · <a class="feed-post-permalink" href="/feed/post/${post.id}">${esc(tempoRelativo(post.criado_em))}</a></div>
@@ -1018,7 +1024,7 @@
             <div class="feed-avatar tiny clickable" onclick="Feed.abrirPerfil('${esc(c.autor_email)}')">${avatarHtml(c.autor.profile_picture, c.autor.nome)}</div>
             <div class="feed-comentario-corpo">
                 <div class="feed-comentario-bolha">
-                    <span class="feed-comentario-autor">${esc(c.autor.nome)}</span>
+                    <span class="feed-comentario-autor">${esc(c.autor.nome)}${capTagHtml(c.autor)}</span>
                     <span class="feed-comentario-texto">${c.deletado ? "<em>Comentário removido</em>" : (c.conteudo_html || esc(c.conteudo))}</span>
                 </div>
                 <div class="feed-comentario-acoes">
@@ -1110,7 +1116,7 @@
             body.innerHTML = `
                 <div class="feed-perfil-top">
                     <div class="feed-avatar big">${avatarHtml(u.profile_picture, u.nome)}</div>
-                    <h3>${esc(u.nome)}</h3>
+                    <h3>${esc(u.nome)}${capTagHtml(u)}</h3>
                     <p>${esc(u.funcao || "")}${u.squad ? " · " + esc(u.squad) : ""}</p>
                 </div>
                 <div class="feed-perfil-grid">

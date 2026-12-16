@@ -574,6 +574,12 @@
     color: var(--primary-color, #D61616);
     font-weight: 600;
 }
+#userModal .badge-chip.badge-chip-cap:hover { border-color: #f59e0b; }
+#userModal .badge-chip.badge-chip-cap:has(input:checked) {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.55);
+    color: #f59e0b;
+}
 
 
 

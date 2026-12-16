@@ -15,7 +15,7 @@ SCHEMA = "plataforma_geral"
 
 # Telas administrativas/de segurança: permanecem Admin-only (não configuráveis
 # para cargos/posições/usuários comuns).
-TELAS_ADMIN_ONLY = {"usuarios", "squads", "acessos", "feed_config"}
+TELAS_ADMIN_ONLY = {"squads", "acessos", "feed_config"}
 
 # Telas sempre liberadas ou sem rota: não entram na matriz de acessos.
 TELAS_FORA_DA_MATRIZ = {
@@ -26,7 +26,8 @@ TELAS_FORA_DA_MATRIZ = {
 # Todos os códigos de capacidade conhecidos pela aplicação.
 CAP_ADMIN = "admin"
 CAP_GESTAO_AMPLA = "gestao_ampla"
-CAP_GESTAO_SQUAD = "gestao_squad"
+CAP_GESTAO_EQUIPE = "gestao_equipe"
+CAP_GESTAO_SQUAD_LEGADO = "gestao_squad"  # compatibilidade temporária (renomeada para gestao_equipe)
 CAP_OPERACAO_ACCOUNT = "operacao_account"
 CAP_OPERACAO_GT = "operacao_gt"
 CAP_CRIATIVA = "criativa"
@@ -40,7 +41,7 @@ CAP_PEOPLE = "people"
 
 def carregar_contexto(db, investidor_id: Optional[int]) -> Dict[str, Any]:
     """Retorna cargo, posições, squads e capacidades efetivas do usuário."""
-    vazio = {"cargo": None, "posicoes": [], "squads": [], "capacidades": []}
+    vazio = {"cargo": None, "posicoes": [], "squads": [], "capacidades": [], "is_cap": False}
     if not investidor_id:
         return vazio
 
@@ -91,6 +92,7 @@ def carregar_contexto(db, investidor_id: Optional[int]) -> Dict[str, Any]:
         "squads": squads,
         "capacidades": sorted(capacidades),
         "pode_gerenciar_feed": bool(flag_gerenciar_feed(db, investidor_id)),
+        "is_cap": bool(flag_cap(db, investidor_id)),
     }
 
 
@@ -115,6 +117,32 @@ def definir_flag_gerenciar_feed(db, investidor_id, valor) -> None:
         text(
             f"INSERT INTO {SCHEMA}.v2_investidor_flags (investidor_id, pode_gerenciar_feed) "
             "VALUES (:i, :v) ON CONFLICT (investidor_id) DO UPDATE SET pode_gerenciar_feed = EXCLUDED.pode_gerenciar_feed"
+        ),
+        {"i": investidor_id, "v": bool(valor)},
+    )
+
+
+def flag_cap(db, investidor_id: Optional[int]) -> bool:
+    """Flag por usuário: Chapter Leader / Captain (sub-coordenador)."""
+    if not investidor_id:
+        return False
+    try:
+        valor = db.execute(
+            text(f"SELECT is_cap FROM {SCHEMA}.v2_investidor_flags WHERE investidor_id = :i"),
+            {"i": investidor_id},
+        ).scalar()
+    except Exception:
+        return False
+    return bool(valor)
+
+
+def definir_flag_cap(db, investidor_id, valor) -> None:
+    if not investidor_id:
+        return
+    db.execute(
+        text(
+            f"INSERT INTO {SCHEMA}.v2_investidor_flags (investidor_id, is_cap) "
+            "VALUES (:i, :v) ON CONFLICT (investidor_id) DO UPDATE SET is_cap = EXCLUDED.is_cap"
         ),
         {"i": investidor_id, "v": bool(valor)},
     )
@@ -315,6 +343,12 @@ def aplicar_sessao(db, sessao, user) -> None:
     """Carrega os dados v2_ do usuário na sessão Flask."""
     ctx = carregar_contexto(db, user.id)
     capacidades = list(ctx["capacidades"])
+    if CAP_GESTAO_SQUAD_LEGADO in capacidades:
+        capacidades = [c for c in capacidades if c != CAP_GESTAO_SQUAD_LEGADO]
+        if CAP_GESTAO_EQUIPE not in capacidades:
+            capacidades.append(CAP_GESTAO_EQUIPE)
+    if ctx.get("is_cap") and CAP_GESTAO_EQUIPE not in capacidades:
+        capacidades.append(CAP_GESTAO_EQUIPE)
     if (user.nivel_acesso or "").strip() == "Admin" and CAP_ADMIN not in capacidades:
         capacidades.append(CAP_ADMIN)
 
@@ -325,6 +359,7 @@ def aplicar_sessao(db, sessao, user) -> None:
     sessao["squad_ids"] = [s["id"] for s in ctx["squads"]]
     sessao["capacidades"] = capacidades
     sessao["pode_gerenciar_feed"] = bool(ctx.get("pode_gerenciar_feed"))
+    sessao["is_cap"] = bool(ctx.get("is_cap"))
     acessos = carregar_acessos(db, user.id, user.nivel_acesso)
     if getattr(user, "pode_editar_kanban", False):
         acessos["kanban"] = "editar"
@@ -339,7 +374,13 @@ def aplicar_sessao(db, sessao, user) -> None:
 def capacidades() -> set:
     from flask import session
 
-    return set(session.get("capacidades") or [])
+    caps = set(session.get("capacidades") or [])
+    # Compatibilidade: sessões antigas ainda podem carregar o código legado.
+    if CAP_GESTAO_SQUAD_LEGADO in caps:
+        caps.add(CAP_GESTAO_EQUIPE)
+    if session.get("is_cap"):
+        caps.add(CAP_GESTAO_EQUIPE)
+    return caps
 
 
 def tem(cap: str) -> bool:
@@ -356,18 +397,18 @@ def is_gestao_ampla() -> bool:
     return is_admin() or CAP_GESTAO_AMPLA in capacidades()
 
 
-def is_gestao_squad() -> bool:
-    return is_admin() or CAP_GESTAO_SQUAD in capacidades()
+def is_gestao_equipe() -> bool:
+    return is_admin() or CAP_GESTAO_EQUIPE in capacidades()
 
 
 def is_gestao() -> bool:
-    """Gestão em qualquer escopo (ampla ou por squad) ou admin."""
-    return is_admin() or is_gestao_ampla() or is_gestao_squad()
+    """Gestão (ampla ou de equipe) ou admin."""
+    return is_admin() or is_gestao_ampla() or is_gestao_equipe()
 
 
-def apenas_gestao_squad() -> bool:
-    """Usuário cuja única forma de gestão é por squad (ex.: Coordenador)."""
-    return (CAP_GESTAO_SQUAD in capacidades()) and not is_admin() and (CAP_GESTAO_AMPLA not in capacidades())
+def apenas_gestao_equipe() -> bool:
+    """Usuário cuja única forma de gestão é a de equipe (ex.: Coordenador)."""
+    return (CAP_GESTAO_EQUIPE in capacidades()) and not is_admin() and (CAP_GESTAO_AMPLA not in capacidades())
 
 
 def flag_feed() -> bool:
@@ -408,7 +449,7 @@ ROLE_CAPS = {
     "gerencia": {CAP_GESTAO_AMPLA},
     "sócio": {CAP_GESTAO_AMPLA},
     "socio": {CAP_GESTAO_AMPLA},
-    "coordenador": {CAP_GESTAO_SQUAD},
+    "coordenador": {CAP_GESTAO_EQUIPE},
     "account": {CAP_OPERACAO_ACCOUNT},
     "gestor de tráfego": {CAP_OPERACAO_GT},
     "gestor de trafego": {CAP_OPERACAO_GT},

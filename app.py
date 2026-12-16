@@ -2226,8 +2226,7 @@ def _dias_sem_acesso(valor):
 @app.route("/gerenciar-usuarios")
 @check_session
 def gerenciar_usuarios():
-    # Apenas Admin acessa essa tela
-    if session.get("nivel_acesso") != "Admin":
+    if not permissions.pode_tela("usuarios", "ver"):
         return redirect(url_for("feed"))
     
     try:
@@ -2263,7 +2262,7 @@ def gerenciar_usuarios():
 @app.route("/api/admin/usuarios", methods=["GET"])
 @check_session
 def api_get_usuarios():
-    if session.get("nivel_acesso") != "Admin":
+    if not permissions.pode_tela("usuarios", "ver"):
         return jsonify({"error": "Unauthorized"}), 403
     
     try:
@@ -2301,6 +2300,7 @@ def api_get_usuarios():
                     "posicoes": ctx["posicoes"],
                     "squads": [{"id": s["id"], "nome": s["nome"]} for s in ctx["squads"]],
                     "pode_gerenciar_feed": ctx.get("pode_gerenciar_feed", False),
+                    "is_cap": ctx.get("is_cap", False),
                     "acessos_telas": overrides.get(u.id, {}),
                 })
             return jsonify(resultado)
@@ -2311,10 +2311,12 @@ def api_get_usuarios():
 @app.route("/api/admin/usuarios", methods=["POST"])
 @check_session
 def api_create_usuario():
-    if session.get("nivel_acesso") != "Admin":
+    if not permissions.pode_tela("usuarios", "editar"):
         return jsonify({"error": "Unauthorized"}), 403
-    
+
     data = request.json
+    if not permissions.is_admin() and str(data.get("nivel_acesso") or "Usuário").strip() == "Admin":
+        return jsonify({"error": "Apenas Admin pode criar contas Admin."}), 403
     try:
         with Session() as db:
             # Verifica se já existe
@@ -2374,6 +2376,7 @@ def api_create_usuario():
             permissions.definir_posicoes(db, new_id, posicoes)
             permissions.definir_squads(db, new_id, squad_ids)
             permissions.definir_flag_gerenciar_feed(db, new_id, data.get("pode_gerenciar_feed", False))
+            permissions.definir_flag_cap(db, new_id, data.get("is_cap", False))
             if "acessos_telas" in data:
                 permissions.definir_acessos_usuario(db, new_id, data.get("acessos_telas") or {})
             db.commit()
@@ -2385,15 +2388,19 @@ def api_create_usuario():
 @app.route("/api/admin/usuarios/<email>", methods=["PUT"])
 @check_session
 def api_update_usuario(email):
-    if session.get("nivel_acesso") != "Admin":
+    if not permissions.pode_tela("usuarios", "editar"):
         return jsonify({"error": "Unauthorized"}), 403
-    
+
     data = request.json
     try:
         with Session() as db:
             user = db.query(Investidor).filter_by(email=email).first()
             if not user:
                 return jsonify({"error": "Usuário não encontrado."}), 404
+            if not permissions.is_admin() and str(user.nivel_acesso or "").strip() == "Admin":
+                return jsonify({"error": "Apenas Admin pode editar contas Admin."}), 403
+            if not permissions.is_admin() and str(data.get("nivel_acesso", user.nivel_acesso) or "").strip() == "Admin":
+                return jsonify({"error": "Apenas Admin pode definir nível Admin."}), 403
 
             user.nome = data.get("nome", user.nome)
             user.senioridade = data.get("senioridade", user.senioridade)
@@ -2424,6 +2431,8 @@ def api_update_usuario(email):
                 permissions.definir_squads(db, user.id, squad_ids)
             if "pode_gerenciar_feed" in data:
                 permissions.definir_flag_gerenciar_feed(db, user.id, data.get("pode_gerenciar_feed"))
+            if "is_cap" in data:
+                permissions.definir_flag_cap(db, user.id, data.get("is_cap"))
 
             if "data_nascimento" in data:
                 dn = _parse_data_iso(data.get("data_nascimento"))
@@ -2456,19 +2465,21 @@ def api_update_usuario(email):
 @app.route("/api/admin/usuarios/reset-password", methods=["POST"])
 @check_session
 def api_reset_password():
-    if session.get("nivel_acesso") != "Admin":
+    if not permissions.pode_tela("usuarios", "editar"):
         return jsonify({"error": "Unauthorized"}), 403
-    
+
     data = request.json
     email = data.get("email")
     nova_senha = data.get("nova_senha", "v4company")
-    
+
     try:
         with Session() as db:
             user = db.query(Investidor).filter_by(email=email).first()
             if not user:
                 return jsonify({"error": "Usuário não encontrado."}), 404
-            
+            if not permissions.is_admin() and str(user.nivel_acesso or "").strip() == "Admin":
+                return jsonify({"error": "Apenas Admin pode redefinir senha de contas Admin."}), 403
+
             user.senha = generate_password_hash(nova_senha)
             db.commit()
             return jsonify({"status": "success", "message": f"Senha de {email} redefinida com sucesso!"})
@@ -2789,12 +2800,14 @@ def api_admin_acessos_posicao():
 @app.route("/api/admin/usuarios/<email>/acessos", methods=["GET", "POST"])
 @check_session
 def api_admin_usuario_acessos(email):
-    if session.get("nivel_acesso") != "Admin":
+    if not permissions.pode_tela("usuarios", "ver" if request.method == "GET" else "editar"):
         return jsonify({"error": "Unauthorized"}), 403
     with Session() as db:
         user = db.query(Investidor).filter_by(email=email).first()
         if not user:
             return jsonify({"error": "Usuário não encontrado."}), 404
+        if not permissions.is_admin() and str(user.nivel_acesso or "").strip() == "Admin":
+            return jsonify({"error": "Apenas Admin pode gerenciar acessos de contas Admin."}), 403
         if request.method == "GET":
             return jsonify({
                 "overrides": permissions.listar_acessos_usuario(db, user.id),
@@ -3282,7 +3295,7 @@ def criativa():
             if not permissions.is_gestao():
                 query = query.filter(Investidor.email == u_email)
 
-            designers = query.order_by(Investidor.squad, Investidor.nome).all()
+            designers = query.order_by(Investidor.funcao, Investidor.nome).all()
 
             # Clientes que estavam ativos DURANTE o mês selecionado
             from sqlalchemy import or_, and_
@@ -3418,9 +3431,9 @@ def criativa():
                         "rows": rows,
                     }
 
-            squads = {}
+            grupos = {}
             for d in designers:
-                squad = d.squad or "Sem Squad"
+                grupo = d.funcao or "Sem função"
                 clientes = sorted(
                     clientes_por_email.get(d.email, []),
                     key=lambda x: x["nome"]
@@ -3447,24 +3460,24 @@ def criativa():
                         "lps_e": entry["lp"]["entregues"] if entry else 0,
                     })
 
-                if squad not in squads:
-                    squads[squad] = []
-                squads[squad].append({
+                if grupo not in grupos:
+                    grupos[grupo] = []
+                grupos[grupo].append({
                     "nome": d.nome,
                     "funcao": d.funcao,
                     "senioridade": d.senioridade or "",
                     "profile_picture": d.profile_picture or "",
                     "email": d.email or "",
-                    "squad": squad,
+                    "grupo": grupo,
                     "clientes": [c["nome"] for c in clientes],
                     "clientes_json": clientes_json,
                     "remu_json": remu_map.get(d.email, {}),
                 })
     except Exception as e:
         print(f"Erro ao carregar designers: {e}")
-        squads = {}
+        grupos = {}
 
-    return render_template("criativa.html", squads=squads, mes=mes, ano=ano, usd_rate=usd_rate, now_mes=dt.now().month, now_ano=dt.now().year)
+    return render_template("criativa.html", grupos=grupos, mes=mes, ano=ano, usd_rate=usd_rate, now_mes=dt.now().month, now_ano=dt.now().year)
 
 
 # ─── APIs CRIATIVA ───────────────────────────────────────────────────────────

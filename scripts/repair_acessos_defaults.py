@@ -1,8 +1,8 @@
 """Reparo dos padrões de acesso (safety pass).
 
 - Rebaixa 'projetos' de editar -> ver para cargos/posições que NÃO são gestão
-  (operacao_account / operacao_gt sem gestao_ampla / gestao_squad).
-- Garante 'remuneracao: ver' para quem tem gestao_squad (Coordenador).
+  (operacao_account / operacao_gt sem gestao_ampla / gestao_equipe).
+- Garante 'remuneracao: ver' para quem tem gestao_equipe (Coordenador).
 - Garante 'cs_cx: ver' para quem tem operacao_account (Account).
 Idempotente. NÃO altera o cargo Desenvolvedor (mantém acesso amplo).
 
@@ -30,14 +30,14 @@ def _reparar(conn, tabela, coluna, capacidades):
         f'AND EXISTS (SELECT 1 FROM "{S}"."{cap}" cc WHERE cc."{coluna}" = ct."{coluna}" '
         "AND cc.capacidade IN ('operacao_account','operacao_gt')) "
         f'AND NOT EXISTS (SELECT 1 FROM "{S}"."{cap}" cc WHERE cc."{coluna}" = ct."{coluna}" '
-        "AND cc.capacidade IN ('gestao_ampla','gestao_squad'))"
+        "AND cc.capacidade IN ('gestao_ampla','gestao_equipe'))"
     )).rowcount
 
-    # 2) remuneracao: ver para gestao_squad
+    # 2) remuneracao: ver para gestao_equipe
     r2 = conn.execute(text(
         f'INSERT INTO "{S}"."{tabela}" ("{coluna}", tela, nivel) '
         f'SELECT DISTINCT "{coluna}", \'remuneracao\', \'ver\' FROM "{S}"."{cap}" '
-        "WHERE capacidade = 'gestao_squad' "
+        "WHERE capacidade = 'gestao_equipe' "
         f'ON CONFLICT ("{coluna}", tela) DO NOTHING'
     )).rowcount
 

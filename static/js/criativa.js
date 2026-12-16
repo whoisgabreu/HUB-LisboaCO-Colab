@@ -348,7 +348,6 @@ function openDesignerDetalhe(card) {
     const name = card.getAttribute('data-designer-name');
     const role = card.getAttribute('data-designer-role');
     const photo = card.getAttribute('data-designer-photo');
-    const squad = card.getAttribute('data-designer-squad') || '';
     let clientes = [];
     let remuJson = {};
 
@@ -377,7 +376,7 @@ function openDesignerDetalhe(card) {
     _opNome = name;
 
     document.getElementById('detalhe-nome').textContent = name;
-    document.getElementById('detalhe-cargo').textContent = squad ? `${role} · ${squad}` : role;
+    document.getElementById('detalhe-cargo').textContent = role;
 
     const avatarEl = document.getElementById('detalhe-avatar');
     avatarEl.innerHTML = photo
@@ -971,7 +970,6 @@ function openOperacionalDetalhe(card) {
     const role = card.getAttribute('data-designer-role');
     const funcao = card.getAttribute('data-designer-funcao');
     const photo = card.getAttribute('data-designer-photo');
-    const squad = card.getAttribute('data-designer-squad') || '';
     const email = card.getAttribute('data-designer-email') || '';
     let clientes = [];
     let remuJson = {};
@@ -987,7 +985,7 @@ function openOperacionalDetalhe(card) {
     _opFuncao = funcao;
     _opNome = name;
     _opEmail = email;
-    _opCargo = squad ? `${role} · ${squad}` : role;
+    _opCargo = role;
     _opPhoto = photo;
     _opClientes = clientes;
     _opRemuJson = remuJson;

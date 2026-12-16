@@ -114,18 +114,36 @@
         if (typeof Chart === "undefined") return;
         Chart.defaults.font.family = Chart.defaults.font.family || "Poppins";
 
-        // 1) MRR por squad (top 5 + Outros)
+        // 1) MRR: por squad; com uma única squad (ex.: Geral), Top 5 clientes + Outros
         const squads = {};
         (DATA.ranking_ativos || []).forEach((c) => {
-            const s = (c.squad_atribuida || "Sem squad").trim() || "Sem squad";
+            const s = String(c.squad_atribuida || "Sem squad").trim() || "Sem squad";
             squads[s] = (squads[s] || 0) + (Number(c.mrr_atual) || 0);
         });
         const entries = Object.entries(squads).sort((a, b) => b[1] - a[1]);
         const palette = ["#378ADD", "#1D9E75", "#EF9F27", "#8B5CF6", "#F97316", "#94A3B8"];
-        const labels = entries.slice(0, 5).map((e) => e[0]);
-        const data = entries.slice(0, 5).map((e) => e[1]);
-        const outros = entries.slice(5).reduce((a, e) => a + e[1], 0);
-        if (outros > 0) { labels.push("Outros"); data.push(outros); }
+        let labels;
+        let data;
+        let outros;
+        let refTexto = r.ultimo ? `Ref. ${r.ultimo}` : "";
+        if (entries.length <= 1) {
+            const clientes = (DATA.ranking_ativos || [])
+                .map((c) => ({ nome: c.nome || "Cliente", mrr: Number(c.mrr_atual) || 0 }))
+                .sort((a, b) => b.mrr - a.mrr);
+            const top = clientes.slice(0, 5);
+            labels = top.map((c) => c.nome);
+            data = top.map((c) => c.mrr);
+            outros = clientes.slice(5).reduce((a, c) => a + c.mrr, 0);
+            if (outros > 0) { labels.push("Outros"); data.push(outros); }
+            refTexto += (refTexto ? " · " : "") + "Top 5 clientes";
+        } else {
+            labels = entries.slice(0, 5).map((e) => e[0]);
+            data = entries.slice(0, 5).map((e) => e[1]);
+            outros = entries.slice(5).reduce((a, e) => a + e[1], 0);
+            if (outros > 0) { labels.push("Outros"); data.push(outros); }
+        }
+        const refEl = el("kpiMrrRef");
+        if (refEl) refEl.textContent = refTexto;
         kpiDonut("kpiMrr", "kpiDonutMrr",
             donutPayload(labels, data, palette.slice(0, Math.max(labels.length, 1)), "Sem MRR"),
             (v) => brlCompact.format(v || 0));

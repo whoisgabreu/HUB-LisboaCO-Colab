@@ -15,7 +15,7 @@ from sqlalchemy import ARRAY, Integer, and_, case, cast, false, func, not_, or_,
 from sqlalchemy.orm import Session
 
 from models import Investidor, InvestidorProjeto
-from permissions import SCHEMA, squad_ids_do_investidor, config_get
+from permissions import SCHEMA, flag_cap, squad_ids_do_investidor, config_get
 from feed.media import normalizar_referencias, remover_imagens, serializar_imagens
 
 AUTOR_SISTEMA = "sistema"
@@ -87,6 +87,32 @@ class FeedService:
         """Agora em America/Sao_Paulo (naive, para comparação com o banco)."""
         return datetime.now(TZ).replace(tzinfo=None)
 
+    def _caps_por_email(self, emails: List[str]) -> Dict[str, bool]:
+        emails = [e for e in set(emails) if e]
+        if not emails:
+            return {}
+        rows = self.db.execute(
+            text(
+                f"SELECT i.email, COALESCE(f.is_cap, FALSE) "
+                f"FROM {SCHEMA}.investidores i "
+                f"LEFT JOIN {SCHEMA}.v2_investidor_flags f ON f.investidor_id = i.id "
+                "WHERE i.email = ANY(:emails)"
+            ),
+            {"emails": emails},
+        ).all()
+        return {r[0]: bool(r[1]) for r in rows}
+
+    def _cap_de(self, email: Optional[str]) -> bool:
+        if not email:
+            return False
+        caps = getattr(self, "_cap_email_cache", None)
+        if caps is None:
+            caps = {}
+            self._cap_email_cache = caps
+        if email not in caps:
+            caps.update(self._caps_por_email([email]))
+        return bool(caps.get(email, False))
+
     def _autores(self, emails: List[str]) -> Dict[str, Investidor]:
         emails = [e for e in set(emails) if e]
         if not emails:
@@ -94,16 +120,22 @@ class FeedService:
         rows = self.db.execute(
             select(Investidor).where(Investidor.email.in_(emails))
         ).scalars().all()
+        caps = getattr(self, "_cap_email_cache", None)
+        if caps is None:
+            caps = {}
+            self._cap_email_cache = caps
+        caps.update(self._caps_por_email(emails))
         return {i.email: i for i in rows}
 
     @staticmethod
-    def _autor_dict(inv: Optional[Investidor]) -> Dict[str, Any]:
+    def _autor_dict(inv: Optional[Investidor], is_cap: bool = False) -> Dict[str, Any]:
         if not inv:
-            return {"nome": "HUB Lisboa&CO", "profile_picture": None, "funcao": None}
+            return {"nome": "HUB Lisboa&CO", "profile_picture": None, "funcao": None, "is_cap": False}
         return {
             "nome": inv.nome or "Usuário",
             "profile_picture": inv.profile_picture,
             "funcao": inv.funcao or inv.posicao,
+            "is_cap": bool(is_cap),
         }
 
     def _sistema_dict(self) -> Dict[str, Any]:
@@ -116,6 +148,7 @@ class FeedService:
                 "nome": nome or "HUB (Sistema)",
                 "profile_picture": foto or None,
                 "funcao": "Publicação automática",
+                "is_cap": False,
                 "sistema": True,
                 "icone": icone or "fa-robot",
             }
@@ -125,7 +158,7 @@ class FeedService:
         """Resolve o autor: perfil do sistema para posts automáticos, senão o usuário."""
         if email == AUTOR_SISTEMA:
             return self._sistema_dict()
-        d = dict(self._autor_dict(autores.get(email)))
+        d = dict(self._autor_dict(autores.get(email), self._cap_de(email)))
         d["sistema"] = False
         return d
 
@@ -441,11 +474,12 @@ class FeedService:
         mapa: Dict[int, Dict[int, List[Dict[str, Any]]]] = {}
         for pid, opcao, email in linhas:
             inv = autores.get(email)
-            d = self._autor_dict(inv)
+            d = self._autor_dict(inv, self._cap_de(email))
             mapa.setdefault(pid, {}).setdefault(opcao, []).append({
                 "email": email,
                 "nome": d["nome"],
                 "profile_picture": d["profile_picture"],
+                "is_cap": d.get("is_cap", False),
             })
         return mapa
 
@@ -1185,6 +1219,7 @@ class FeedService:
             "squad": inv.squad,
             "senioridade": inv.senioridade,
             "profile_picture": inv.profile_picture,
+            "is_cap": bool(flag_cap(self.db, inv.id)),
             "data_nascimento": inv.data_nascimento.isoformat() if inv.data_nascimento else None,
             "tempo_de_casa": anos_casa,
             "clientes_ativos": int(ativos or 0),
@@ -1192,18 +1227,23 @@ class FeedService:
 
     def listar_usuarios_para_mencao(self) -> List[Dict[str, Any]]:
         rows = self.db.execute(
-            select(Investidor)
-            .where(Investidor.ativo.is_(True), Investidor.email.isnot(None))
-            .order_by(Investidor.nome.asc())
-        ).scalars().all()
+            text(
+                f"SELECT i.email, i.nome, i.profile_picture, i.squad, COALESCE(f.is_cap, FALSE) "
+                f"FROM {SCHEMA}.investidores i "
+                f"LEFT JOIN {SCHEMA}.v2_investidor_flags f ON f.investidor_id = i.id "
+                "WHERE i.ativo = TRUE AND i.email IS NOT NULL "
+                "ORDER BY i.nome ASC"
+            )
+        ).all()
         return [
             {
-                "email": i.email,
-                "nome": i.nome,
-                "profile_picture": i.profile_picture,
-                "squad": i.squad,
+                "email": r[0],
+                "nome": r[1],
+                "profile_picture": r[2],
+                "squad": r[3],
+                "is_cap": bool(r[4]),
             }
-            for i in rows
+            for r in rows
         ]
 
     # ── Notificações ──────────────────────────────────────────────────────────

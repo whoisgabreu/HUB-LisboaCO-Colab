@@ -50,7 +50,7 @@
                     <i class="fa-solid fa-user-tie perfil-avatar-icone"></i>
                     {% endif %}
                     <div class="perfil-info">
-                        <div class="perfil-nome">{{ session.nome or 'Usuário' }}</div>
+                        <div class="perfil-nome">{{ session.nome or 'Usuário' }}{% if session.get('is_cap') %} <span class="cap-tag" title="Chapter Leader / Captain (sub-coordenador)">CAP</span>{% endif %}</div>
                         <div class="perfil-cargo" id="perfilCargo">{{ session.funcao or session.posicao or 'Colaborador' }}</div>
                         <div class="perfil-tempo" id="perfilTempo"></div>
                     </div>

@@ -67,7 +67,7 @@
                     <div class="criativa-title">
                         <h2><i class="fas fa-gears" style="color: #D61616; margin-right: 10px;"></i>Entregas da Operação
                         </h2>
-                        <p>Visão geral da equipe de operação por cargo e squad</p>
+                        <p>Visão geral da equipe de operação por cargo/função</p>
                     </div>
                     <form id="form-periodo" class="criativa-periodo-form" method="get" action="/criativa">
                         <select id="sel-mes" name="mes" class="criativa-periodo-select" onchange="handlePeriodoChange()">
@@ -89,11 +89,11 @@
                 <!-- ═══ VIEW 3: EQUIPE CRIATIVA ═══ -->
                 <div id="criativa-view-equipe" class="criativa-view active">
 
-                    {% if squads %}
-                        {% for squad_nome, membros in squads.items() %}
-                        <div class="criativa-squad-section">
-                            <div class="criativa-squad-label">
-                                <i class="fas fa-shield-alt"></i> {{ squad_nome }}
+                    {% if grupos %}
+                        {% for grupo_nome, membros in grupos.items() %}
+                        <div class="criativa-grupo-section">
+                            <div class="criativa-grupo-label">
+                                <i class="fas fa-users"></i> {{ grupo_nome }}
                             </div>
                             <div class="projects-grid">
                                 {% for d in membros %}
@@ -102,7 +102,6 @@
                                     data-designer-role="{{ d.funcao }}{% if d.senioridade %} {{ d.senioridade }}{% endif %}"
                                     data-designer-funcao="{{ d.funcao }}"
                                     data-designer-photo="{{ d.profile_picture }}"
-                                    data-designer-squad="{{ d.squad }}"
                                     data-designer-email="{{ d.email }}"
                                     data-designer-clientes="{{ d.clientes | length }}"
                                     data-designer-clientes-json='{{ d.clientes_json | tojson }}'
@@ -123,7 +122,6 @@
                                     <h3 class="project-title">{{ d.nome }}</h3>
                                     <p class="project-description">{{ d.senioridade or d.funcao }}</p>
                                     <div class="project-meta">
-                                        <span><i class="fas fa-shield-alt"></i> {{ d.squad }}</span>
                                         <span><i class="fas fa-users"></i> {{ d.clientes | length }} clientes</span>
                                     </div>
                                 </div>

@@ -139,13 +139,26 @@ function renderUsers(users) {
 
         const posicoes = u.posicoes || [];
         const squads = (u.squads || []).map(s => s.nome);
+        const podeEditarEste = window.HUB_IS_ADMIN || (u.nivel_acesso || '').trim() !== 'Admin';
+        const capBadge = u.is_cap
+            ? ' <span class="cap-tag" title="Chapter Leader / Captain (sub-coordenador)">CAP</span>'
+            : '';
+        const acoesHtml = podeEditarEste
+            ? `
+                    <button class="btn-icon" title="Editar" onclick="openEditUserModal('${u.email}')">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button class="btn-icon reset" title="Reset de Senha" onclick="resetPassword('${u.email}')">
+                        <i class="fas fa-key"></i>
+                    </button>`
+            : `<span class="telas-lock" title="Apenas Admin pode gerenciar contas Admin"><i class="fas fa-lock"></i> Admin</span>`;
 
         tr.innerHTML = `
             <td>
                 <div class="user-info-cell">
                     <div class="user-avatar ${u.profile_picture ? 'has-photo' : ''}">${avatarInner}</div>
                     <div class="user-details">
-                        <span class="user-name">${u.nome}</span>
+                        <span class="user-name">${u.nome}${capBadge}</span>
                         <span class="user-email">${u.email}</span>
                     </div>
                 </div>
@@ -167,12 +180,7 @@ function renderUsers(users) {
             </td>
             <td>
                 <div class="actions-cell">
-                    <button class="btn-icon" title="Editar" onclick="openEditUserModal('${u.email}')">
-                        <i class="fas fa-edit"></i>
-                    </button>
-                    <button class="btn-icon reset" title="Reset de Senha" onclick="resetPassword('${u.email}')">
-                        <i class="fas fa-key"></i>
-                    </button>
+                    ${acoesHtml}
                 </div>
             </td>
         `;
@@ -211,6 +219,7 @@ function openNewUserModal() {
     document.getElementById('passwordGroup').style.display = 'block';
     document.getElementById('userPodeEditarKanban').checked = false;
     document.getElementById('userPodeGerenciarFeed').checked = false;
+    document.getElementById('userIsCap').checked = false;
     document.getElementById('userAtivo').value = 'true';
     form.reset();
     limparAreas();
@@ -243,8 +252,9 @@ function openEditUserModal(email) {
     document.getElementById('userPodeGerenciarFeed').checked = !!u.pode_gerenciar_feed;
 
     limparAreas();
+    document.getElementById('userIsCap').checked = !!u.is_cap;
     const posicoes = u.posicoes || [];
-    document.querySelectorAll('#userPosicoes input').forEach(cb => { cb.checked = posicoes.includes(cb.value); });
+    document.querySelectorAll('#userPosicoes input:not(#userIsCap)').forEach(cb => { cb.checked = posicoes.includes(cb.value); });
     const squadIds = (u.squads || []).map(s => String(s.id));
     document.querySelectorAll('#userSquads input').forEach(cb => { cb.checked = squadIds.includes(cb.value); });
 
@@ -293,7 +303,7 @@ form.onsubmit = async (e) => {
     const originalEmail = document.getElementById('originalEmail').value;
     const isEdit = originalEmail !== '';
 
-    const posicoes = [...document.querySelectorAll('#userPosicoes input:checked')].map(cb => cb.value);
+    const posicoes = [...document.querySelectorAll('#userPosicoes input:not(#userIsCap):checked')].map(cb => cb.value);
     const squads = [...document.querySelectorAll('#userSquads input:checked')].map(cb => parseInt(cb.value, 10));
 
     const acessosTelas = {};
@@ -317,6 +327,7 @@ form.onsubmit = async (e) => {
         ativo: document.getElementById('userAtivo').value === 'true',
         pode_editar_kanban: document.getElementById('userPodeEditarKanban').checked,
         pode_gerenciar_feed: document.getElementById('userPodeGerenciarFeed').checked,
+        is_cap: document.getElementById('userIsCap').checked,
         acessos_telas: acessosTelas
     };
 
